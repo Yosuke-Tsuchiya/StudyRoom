@@ -19,7 +19,15 @@ import pandas as pd
 import streamlit as st
 import streamlit.components.v1 as components
 
-from studyroom_radio import ACTIVE_CHANNELS, active_listeners, fetch_radio_usage, init_radio, load_remote_channels, render_radio
+from studyroom_radio import (
+    ACTIVE_CHANNELS,
+    active_listeners,
+    fetch_radio_usage,
+    init_radio,
+    load_remote_channels,
+    render_radio,
+    summarize_radio_session,
+)
 
 APP_TITLE = "StudyRoom"
 RADIO_MEDIA_BASE_URL = "https://studyroom-radio-media.yosuke-tsuchiya.workers.dev"
@@ -1487,10 +1495,13 @@ def upsert_presence(
 
 def leave_room(session_id):
     with get_conn() as conn:
+        conn.execute("BEGIN IMMEDIATE")
         row = conn.execute("SELECT * FROM participants WHERE session_id = ?", (session_id,)).fetchone()
-        conn.execute("DELETE FROM participants WHERE session_id = ?", (session_id,))
         if row:
-            closed_at = now_iso()
+            left_at = datetime.now(JST)
+            closed_at = left_at.isoformat(timespec="seconds")
+            radio_seconds = summarize_radio_session(conn, session_id, left_at.timestamp()) if RADIO_CHANNELS else {}
+            conn.execute("DELETE FROM participants WHERE session_id = ?", (session_id,))
             close_open_study_segment(conn, session_id, closed_at)
             log_presence_event(
                 conn,
@@ -1506,6 +1517,8 @@ def leave_room(session_id):
             )
             conn.commit()
             summary = study_summary_from_segments(session_id, row["joined_at"])
+            if summary is None and radio_seconds:
+                summary = {"items": [], "total_minutes": 0, "total_label": format_duration_seconds(0)}
             if summary:
                 summary.update(
                     {
@@ -1516,6 +1529,7 @@ def leave_room(session_id):
                         "detail": row["detail"],
                         "participation_type": row["participation_type"] or "regular",
                         "left_at": closed_at,
+                        "radio_seconds": radio_seconds,
                     }
                 )
             sync_status_summary()
@@ -2387,6 +2401,17 @@ def render_study_summary(summary):
         """,
         height=76,
     )
+    radio_items = "".join(
+        f"<li>{safe_text(info['icon'])} {safe_text(info['name'])}："
+        f"{format_duration_seconds(summary['radio_seconds'][channel])}</li>"
+        for channel, info in ACTIVE_CHANNELS.items()
+        if channel in summary.get("radio_seconds", {})
+    )
+    if radio_items:
+        st.markdown(
+            f'<div class="study-summary"><strong>今回のRadio再生時間</strong><ul>{radio_items}</ul></div>',
+            unsafe_allow_html=True,
+        )
     render_exit_survey(summary)
 
 

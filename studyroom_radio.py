@@ -64,6 +64,18 @@ def init_radio(conn):
     """)
     conn.execute("CREATE INDEX IF NOT EXISTS radio_listeners_seen ON radio_listeners(seen_at)")
     conn.execute("""
+        CREATE TABLE IF NOT EXISTS radio_session_intervals (
+            participant_id TEXT NOT NULL REFERENCES participants(session_id) ON DELETE CASCADE,
+            channel TEXT NOT NULL,
+            started_at REAL NOT NULL,
+            ended_at REAL NOT NULL
+        )
+    """)
+    conn.execute("""
+        CREATE INDEX IF NOT EXISTS radio_session_intervals_participant
+        ON radio_session_intervals(participant_id)
+    """)
+    conn.execute("""
         CREATE TABLE IF NOT EXISTS radio_playback_daily (
             date TEXT NOT NULL,
             channel TEXT NOT NULL,
@@ -119,8 +131,12 @@ def update_listener(conn, participant_id, event):
     previous = conn.execute("""
         SELECT channel, seen_at FROM radio_listeners WHERE participant_id = ? AND player_id = ?
     """, (participant_id, player_id)).fetchone()
-    if previous is not None:
+    if previous is not None and previous[1] < now:
         record_radio_interval(conn, previous[0], previous[1], now)
+        conn.execute("""
+            INSERT INTO radio_session_intervals (participant_id, channel, started_at, ended_at)
+            VALUES (?, ?, ?, ?)
+        """, (participant_id, previous[0], previous[1], now))
     if event.get("playing") is True and isinstance(channel, str) and channel in ACTIVE_CHANNELS:
         audible = event.get("audible", True) is True
         updated = conn.execute("""
@@ -134,6 +150,25 @@ def update_listener(conn, participant_id, event):
     else:
         conn.execute("DELETE FROM radio_listeners WHERE participant_id = ? AND player_id = ?",
                      (participant_id, player_id))
+
+
+def summarize_radio_session(conn, participant_id, left_at):
+    rows = conn.execute("""
+        SELECT channel, started_at, ended_at FROM radio_session_intervals WHERE participant_id = ?
+        UNION ALL
+        SELECT channel, seen_at, ? FROM radio_listeners
+        WHERE participant_id = ? AND seen_at > ? AND seen_at < ?
+        ORDER BY channel, started_at
+    """, (participant_id, left_at, participant_id, left_at - EXPIRY_SECONDS, left_at))
+    seconds_by_channel = {}
+    last_end_by_channel = {}
+    for channel, started_at, ended_at in rows:
+        # Count overlapping playback of the same channel only once.
+        uncovered_start = max(started_at, last_end_by_channel.get(channel, started_at))
+        if ended_at > uncovered_start:
+            seconds_by_channel[channel] = seconds_by_channel.get(channel, 0) + ended_at - uncovered_start
+            last_end_by_channel[channel] = ended_at
+    return seconds_by_channel
 
 
 def active_listeners(conn, *, audible_only=True):
