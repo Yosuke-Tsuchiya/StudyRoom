@@ -1850,111 +1850,65 @@ def rows_to_csv(headers, rows) -> str:
     return output.getvalue()
 
 
-def fetch_admin_analytics():
+def fetch_admin_analytics(start_at, end_at):
+    bounds = (start_at.isoformat(), end_at.isoformat())
     with get_conn() as conn:
-        daily_rows = conn.execute(
-            """
-            SELECT
-                substr(created_at, 1, 10) AS date,
-                COUNT(*) AS join_count,
-                COUNT(DISTINCT session_id) AS active_sessions,
-                SUM(CASE WHEN COALESCE(participation_type, 'regular') = 'quick' THEN 1 ELSE 0 END) AS quick_count,
-                SUM(CASE WHEN COALESCE(participation_type, 'regular') != 'quick' THEN 1 ELSE 0 END) AS regular_count
+        join_filter = "event_type = '入室' AND created_at >= ? AND created_at < ?"
+        daily_rows = conn.execute(f"""
+            SELECT substr(created_at, 1, 10) AS date, COUNT(*) AS join_count
             FROM presence_events
-            WHERE event_type = '入室'
-            GROUP BY substr(created_at, 1, 10)
-            ORDER BY date
-            """
-        ).fetchall()
-        activity_rows = conn.execute(
-            """
-            SELECT
-                activity,
-                COUNT(*) AS join_count,
-                COUNT(DISTINCT session_id) AS active_sessions,
-                SUM(CASE WHEN COALESCE(participation_type, 'regular') = 'quick' THEN 1 ELSE 0 END) AS quick_count,
-                SUM(CASE WHEN COALESCE(participation_type, 'regular') != 'quick' THEN 1 ELSE 0 END) AS regular_count
+            WHERE {join_filter}
+            GROUP BY date ORDER BY date
+        """, bounds).fetchall()
+        activity_rows = conn.execute(f"""
+            SELECT activity, COUNT(*) AS join_count
             FROM presence_events
-            WHERE event_type = '入室'
-            GROUP BY activity
-            ORDER BY join_count DESC, activity
-            """
-        ).fetchall()
-        hourly_rows = conn.execute(
-            """
-            SELECT
-                substr(created_at, 12, 2) AS hour,
-                COUNT(*) AS join_count,
-                COUNT(DISTINCT session_id) AS active_sessions
+            WHERE {join_filter}
+            GROUP BY activity ORDER BY join_count DESC, activity
+        """, bounds).fetchall()
+        hourly_rows = conn.execute(f"""
+            SELECT substr(created_at, 12, 2) AS hour, COUNT(*) AS join_count
             FROM presence_events
-            WHERE event_type = '入室'
-            GROUP BY substr(created_at, 12, 2)
-            ORDER BY hour
-            """
-        ).fetchall()
-        participation_rows = conn.execute(
-            """
-            SELECT
-                COALESCE(participation_type, 'regular') AS participation_type,
-                COUNT(*) AS join_count,
-                COUNT(DISTINCT session_id) AS active_sessions
-            FROM presence_events
-            WHERE event_type = '入室'
-            GROUP BY COALESCE(participation_type, 'regular')
-            ORDER BY join_count DESC, participation_type
-            """
-        ).fetchall()
-        study_time_rows = conn.execute(
-            """
-            SELECT
-                activity,
-                COUNT(*) AS segment_count,
-                ROUND(SUM(MAX(0, (julianday(COALESCE(ended_at, datetime('now'))) - julianday(started_at)) * 86400)) / 60.0, 1) AS total_minutes,
-                ROUND(AVG(MAX(0, (julianday(COALESCE(ended_at, datetime('now'))) - julianday(started_at)) * 86400)) / 60.0, 1) AS average_minutes
-            FROM study_segments
-            GROUP BY activity
-            ORDER BY total_minutes DESC, activity
-            """
-        ).fetchall()
+            WHERE {join_filter}
+            GROUP BY hour ORDER BY hour
+        """, bounds).fetchall()
+        study_time_rows = conn.execute("""
+            WITH clipped AS (
+                SELECT s.activity,
+                    MIN(unixepoch(COALESCE(s.ended_at, p.last_seen)), unixepoch(:end_at))
+                        - MAX(unixepoch(s.started_at), unixepoch(:start_at)) AS seconds
+                FROM study_segments AS s
+                LEFT JOIN participants AS p ON p.session_id = s.session_id
+                WHERE unixepoch(s.started_at) < unixepoch(:end_at)
+                  AND unixepoch(COALESCE(s.ended_at, p.last_seen)) > unixepoch(:start_at)
+            )
+            SELECT activity, COUNT(*) AS segment_count, SUM(seconds) AS total_seconds,
+                   ROUND(SUM(seconds) / 60.0, 1) AS total_minutes
+            FROM clipped
+            WHERE seconds > 0
+            GROUP BY activity ORDER BY total_seconds DESC, activity
+        """, {"start_at": bounds[0], "end_at": bounds[1]}).fetchall()
+        first_join = conn.execute("""
+            SELECT MIN(substr(created_at, 1, 10))
+            FROM presence_events WHERE event_type = '入室'
+        """).fetchone()[0]
     return {
         "daily": daily_rows,
         "activity": activity_rows,
         "hourly": hourly_rows,
-        "participation": participation_rows,
         "study_time": study_time_rows,
+        "first_join": first_join,
     }
 
 
 ANALYTICS_CSV_HEADERS = {
-    "daily": [
-        ("date", "日付"),
-        ("join_count", "入室数"),
-        ("active_sessions", "利用セッション数"),
-        ("regular_count", "通常入室"),
-        ("quick_count", "簡易参加"),
-    ],
-    "activity": [
-        ("activity", "部屋"),
-        ("join_count", "入室数"),
-        ("active_sessions", "利用セッション数"),
-        ("regular_count", "通常入室"),
-        ("quick_count", "簡易参加"),
-    ],
-    "hourly": [
-        ("hour", "時間帯"),
-        ("join_count", "入室数"),
-        ("active_sessions", "利用セッション数"),
-    ],
-    "participation": [
-        ("participation_type", "参加方法"),
-        ("join_count", "入室数"),
-        ("active_sessions", "利用セッション数"),
-    ],
+    "daily": [("date", "日付"), ("join_count", "入室回数")],
+    "activity": [("activity", "部屋"), ("join_count", "入室回数")],
+    "hourly": [("hour", "時間帯"), ("join_count", "入室回数")],
     "study_time": [
         ("activity", "部屋"),
         ("segment_count", "学習区間数"),
-        ("total_minutes", "合計学習時間（分）"),
-        ("average_minutes", "平均学習時間（分）"),
+        ("total_minutes", "延べ学習時間（分）"),
     ],
 }
 
@@ -1963,67 +1917,17 @@ def rows_to_dataframe(rows):
     return pd.DataFrame([dict(row) for row in rows])
 
 
-def render_chart_with_table(title, rows, index_col, value_col, table_columns=None, y_label=None):
-    st.subheader(title)
-    if not rows:
-        st.caption("集計データはまだありません。")
-        return
-
-    df = rows_to_dataframe(rows)
-    chart_df = df[[index_col, value_col]].set_index(index_col)
-    st.bar_chart(chart_df, height=260, y_label=y_label)
-    if table_columns:
-        st.dataframe(
-            df[table_columns],
-            use_container_width=True,
-            hide_index=True,
-        )
-    else:
-        st.dataframe(df, use_container_width=True, hide_index=True)
-
-
 def fetch_admin_stats():
     cleanup_stale()
     with get_conn() as conn:
-        current_total = conn.execute("SELECT COUNT(*) FROM participants").fetchone()[0]
-        current_quick = conn.execute(
-            "SELECT COUNT(*) FROM participants WHERE COALESCE(participation_type, 'regular') = 'quick'"
-        ).fetchone()[0]
-        current_regular = current_total - current_quick
         feedback_total = conn.execute("SELECT COUNT(*) FROM feedback").fetchone()[0]
         event_total = conn.execute("SELECT COUNT(*) FROM presence_events").fetchone()[0]
         survey_total = conn.execute("SELECT COUNT(*) FROM exit_surveys").fetchone()[0]
-        active_rooms = conn.execute(
-            """
-            SELECT
-                activity,
-                COUNT(*) AS count,
-                SUM(CASE WHEN COALESCE(participation_type, 'regular') = 'quick' THEN 1 ELSE 0 END) AS quick_count,
-                SUM(CASE WHEN COALESCE(participation_type, 'regular') != 'quick' THEN 1 ELSE 0 END) AS regular_count
-            FROM participants
-            GROUP BY activity
-            ORDER BY count DESC, activity
-            """
-        ).fetchall()
-        join_counts = conn.execute(
-            """
+        active_rooms = conn.execute("""
             SELECT activity, COUNT(*) AS count
-            FROM presence_events
-            WHERE event_type = '入室'
-            GROUP BY activity
-            ORDER BY count DESC, activity
-            """
-        ).fetchall()
-    return (
-        current_total,
-        current_regular,
-        current_quick,
-        feedback_total,
-        event_total,
-        survey_total,
-        active_rooms,
-        join_counts,
-    )
+            FROM participants GROUP BY activity ORDER BY count DESC, activity
+        """).fetchall()
+    return feedback_total, event_total, survey_total, active_rooms
 
 
 def safe_text(value) -> str:
@@ -2513,6 +2417,65 @@ def is_admin_route() -> bool:
     return st.query_params.get("admin") == "1"
 
 
+def render_usage_overview(active_rooms):
+    st.subheader("期間別の利用状況")
+    now = datetime.now(JST)
+    today = now.date()
+    start_col, end_col = st.columns(2)
+    first_day = start_col.date_input("開始日", today - timedelta(days=29), max_value=today)
+    last_day = end_col.date_input("終了日", today, max_value=today)
+    if first_day <= last_day:
+        start_at = datetime.combine(first_day, datetime.min.time(), tzinfo=JST)
+        end_at = min(datetime.combine(last_day + timedelta(days=1), datetime.min.time(), tzinfo=JST), now)
+        analytics = fetch_admin_analytics(start_at, end_at)
+        first_join = analytics["first_join"]
+        if first_join:
+            st.caption(f"保存されている最初の入室記録：{first_join}（日本時間）")
+            if first_day.isoformat() < first_join:
+                st.info("指定期間の一部は、現在のデータベースに入室記録がありません。")
+        else:
+            st.info("現在のデータベースに入室記録はありません。")
+
+        join_count = sum(row["join_count"] for row in analytics["daily"])
+        study_seconds = sum(row["total_seconds"] for row in analytics["study_time"])
+        joins, study = st.columns(2)
+        joins.metric("期間内の入室回数", f"{join_count:,}回")
+        study.metric("期間内の延べ学習時間", format_duration_seconds(study_seconds) if study_seconds else "0分")
+        st.caption("学習時間は指定期間内に重なる時間を合算します。入室中の区間は最終更新まで含みます。")
+
+        sections = (
+            ("日別", "daily", "日別入室回数", "日別CSV", "studyroom_daily_usage.csv"),
+            ("部屋別", "activity", "部屋別入室回数", "部屋別CSV", "studyroom_activity_usage.csv"),
+            ("時間帯", "hourly", "時間帯別入室回数", "時間帯CSV", "studyroom_hourly_usage.csv"),
+            ("学習時間", "study_time", "部屋別の延べ学習時間", "学習時間CSV", "studyroom_study_time_summary.csv"),
+        )
+        for tab, (_, key, title, csv_label, filename) in zip(st.tabs([s[0] for s in sections]), sections):
+            headers = ANALYTICS_CSV_HEADERS[key]
+            rows = analytics[key]
+            with tab:
+                st.download_button(csv_label, data="\ufeff" + rows_to_csv(headers, rows),
+                                   file_name=filename, mime="text/csv")
+                if rows:
+                    frame = rows_to_dataframe(rows)[[name for name, _ in headers]].rename(columns=dict(headers))
+                    axis_label, value_label = headers[0][1], headers[-1][1]
+                    st.bar_chart(frame.set_index(axis_label)[[value_label]], height=240, y_label=value_label)
+                    st.dataframe(frame, width="stretch", hide_index=True)
+                else:
+                    st.caption("指定期間に集計できる記録はありません。")
+    else:
+        st.error("終了日は開始日以降にしてください。")
+
+    st.subheader("現在の部屋別人数")
+    if active_rooms:
+        st.dataframe(
+            [{"部屋": row["activity"], "入室者": row["count"]} for row in active_rooms],
+            width="stretch",
+            hide_index=True,
+        )
+    else:
+        st.caption("現在の入室者はいません。")
+
+
 def render_admin_dashboard():
     admin_password = get_admin_password()
     if not admin_password:
@@ -2546,184 +2509,19 @@ def render_admin_dashboard():
             st.session_state.admin_authenticated = False
             st.rerun()
 
-    (
-        current_total,
-        current_regular,
-        current_quick,
-        feedback_total,
-        event_total,
-        survey_total,
-        active_rooms,
-        join_counts,
-    ) = fetch_admin_stats()
+    feedback_total, event_total, survey_total, active_rooms = fetch_admin_stats()
     c1, c2, c3, c4 = st.columns(4)
-    c1.metric("現在の入室者", f"{current_total}人", f"通常 {current_regular} / 簡易 {current_quick}")
-    c2.metric("意見・要望", f"{feedback_total}件")
-    c3.metric("入退室履歴", f"{event_total}件")
-    c4.metric("退室アンケート", f"{survey_total}件")
-    cleanup_message = st.session_state.pop("admin_cleanup_message", None)
-    if cleanup_message:
-        st.success(cleanup_message)
+    c1.metric("現在の入室者", f"{sum(row['count'] for row in active_rooms):,}人")
+    c2.metric("意見・要望", f"{feedback_total:,}件")
+    c3.metric("入退室履歴", f"{event_total:,}件")
+    c4.metric("退室アンケート", f"{survey_total:,}件")
 
     overview_tab, events_tab, survey_tab, feedback_tab = st.tabs(
         ["利用状況", "入退室履歴", "退室アンケート", "意見・要望"]
     )
 
     with overview_tab:
-        left, right = st.columns(2)
-        with left:
-            st.subheader("現在の部屋別人数")
-            if active_rooms:
-                st.dataframe(
-                    [
-                        {
-                            "部屋": row["activity"],
-                            "合計": row["count"],
-                            "通常入室": row["regular_count"],
-                            "簡易入室": row["quick_count"],
-                        }
-                        for row in active_rooms
-                    ],
-                    use_container_width=True,
-                    hide_index=True,
-                )
-            else:
-                st.caption("現在の入室者はいません。")
-        with right:
-            st.subheader("累計入室数（部屋別）")
-            if join_counts:
-                st.dataframe(
-                    [{"部屋": row["activity"], "入室数": row["count"]} for row in join_counts],
-                    use_container_width=True,
-                    hide_index=True,
-                )
-            else:
-                st.caption("入室履歴はまだありません。")
-
-        st.divider()
-        st.subheader("集計データ")
-        analytics = fetch_admin_analytics()
-        csv_col1, csv_col2, csv_col3, csv_col4, csv_col5 = st.columns(5)
-        with csv_col1:
-            st.download_button(
-                "日別CSV",
-                data="\ufeff" + rows_to_csv(ANALYTICS_CSV_HEADERS["daily"], analytics["daily"]),
-                file_name="studyroom_daily_usage.csv",
-                mime="text/csv",
-                use_container_width=True,
-            )
-        with csv_col2:
-            st.download_button(
-                "部屋別CSV",
-                data="\ufeff" + rows_to_csv(ANALYTICS_CSV_HEADERS["activity"], analytics["activity"]),
-                file_name="studyroom_activity_usage.csv",
-                mime="text/csv",
-                use_container_width=True,
-            )
-        with csv_col3:
-            st.download_button(
-                "時間帯CSV",
-                data="\ufeff" + rows_to_csv(ANALYTICS_CSV_HEADERS["hourly"], analytics["hourly"]),
-                file_name="studyroom_hourly_usage.csv",
-                mime="text/csv",
-                use_container_width=True,
-            )
-        with csv_col4:
-            st.download_button(
-                "参加方法CSV",
-                data="\ufeff" + rows_to_csv(ANALYTICS_CSV_HEADERS["participation"], analytics["participation"]),
-                file_name="studyroom_participation_usage.csv",
-                mime="text/csv",
-                use_container_width=True,
-            )
-        with csv_col5:
-            st.download_button(
-                "学習時間CSV",
-                data="\ufeff" + rows_to_csv(ANALYTICS_CSV_HEADERS["study_time"], analytics["study_time"]),
-                file_name="studyroom_study_time_summary.csv",
-                mime="text/csv",
-                use_container_width=True,
-            )
-
-        usage_tab, activity_tab, hourly_tab, participation_tab, study_time_tab = st.tabs(
-            ["日別", "部屋別", "時間帯別", "参加方法", "学習時間"]
-        )
-        with usage_tab:
-            render_chart_with_table(
-                "日別利用状況",
-                analytics["daily"],
-                "date",
-                "join_count",
-                ["date", "join_count", "active_sessions", "regular_count", "quick_count"],
-                y_label="入室数（回）",
-            )
-        with activity_tab:
-            render_chart_with_table(
-                "部屋別入室数",
-                analytics["activity"],
-                "activity",
-                "join_count",
-                ["activity", "join_count", "active_sessions", "regular_count", "quick_count"],
-                y_label="入室数（回）",
-            )
-        with hourly_tab:
-            render_chart_with_table(
-                "時間帯別入室数",
-                analytics["hourly"],
-                "hour",
-                "join_count",
-                ["hour", "join_count", "active_sessions"],
-                y_label="入室数（回）",
-            )
-        with participation_tab:
-            render_chart_with_table(
-                "参加方法別入室数",
-                analytics["participation"],
-                "participation_type",
-                "join_count",
-                ["participation_type", "join_count", "active_sessions"],
-                y_label="入室数（回）",
-            )
-        with study_time_tab:
-            st.caption("学習時間は入室中の学習区間も含むため、提案資料では目安として扱ってください。")
-            render_chart_with_table(
-                "部屋別学習時間",
-                analytics["study_time"],
-                "activity",
-                "total_minutes",
-                ["activity", "segment_count", "total_minutes", "average_minutes"],
-                y_label="合計学習時間（分）",
-            )
-
-        st.divider()
-        st.subheader("簡易参加の整理")
-        st.caption("授業ページからチェックインした匿名学生だけを対象に、強制的に退室扱いにします。通常入室の学生には影響しません。")
-        cleanup_scope = st.radio(
-            "対象範囲",
-            ["すべての簡易参加", "科目を指定", "科目と授業回を指定"],
-            horizontal=True,
-        )
-        cleanup_activity = None
-        cleanup_detail = None
-        if cleanup_scope in {"科目を指定", "科目と授業回を指定"}:
-            cleanup_activity = st.selectbox("科目", ACTIVITY_OPTIONS, key="admin_cleanup_activity")
-        if cleanup_scope == "科目と授業回を指定":
-            cleanup_detail = st.selectbox("授業回", DETAIL_OPTIONS, key="admin_cleanup_detail")
-
-        target_count = count_quick_participants(cleanup_activity, cleanup_detail)
-        st.info(f"対象の簡易参加: {target_count}人")
-        confirm_cleanup = st.checkbox(
-            "対象の簡易参加を退室させることを確認しました",
-            key="admin_cleanup_confirm",
-        )
-        if st.button(
-            "対象の簡易参加を退室させる",
-            disabled=(target_count == 0 or not confirm_cleanup),
-            use_container_width=True,
-        ):
-            removed_count = force_leave_quick_participants(cleanup_activity, cleanup_detail)
-            st.session_state.admin_cleanup_message = f"{removed_count}人の簡易参加を退室扱いにしました。"
-            st.rerun()
+        render_usage_overview(active_rooms)
 
     with events_tab:
         event_rows = fetch_presence_events(limit=500)
@@ -2746,7 +2544,6 @@ def render_admin_dashboard():
                         "コメント": row["comment"] or "",
                         "状態": row["mood"] or "",
                         "体感難易度": row["difficulty"] or "",
-                        "参加方法": row["participation_type"] or "regular",
                         "部屋人数": row["room_count"],
                         "全体人数": row["total_count"],
                     }
@@ -2776,7 +2573,6 @@ def render_admin_dashboard():
                     "部屋": row["activity"] or "",
                     "授業回": row["detail"] or "",
                     "学習時間（分）": row["total_minutes"] or 0,
-                    "参加方法": row["participation_type"] or "regular",
                 }
                 for row in survey_rows
             ]
