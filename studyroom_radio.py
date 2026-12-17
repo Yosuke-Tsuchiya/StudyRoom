@@ -29,7 +29,7 @@ CHANNELS = {
         "playlistPrefix": "StudyRoomRadio_Lo-FiStudy",
         "coverFile": "lo-fi-study.png",
         "coverAlt": "Lo-Fi Study。レコードプレーヤーとデスクライトのある勉強机",
-        "icon": "🎧",
+        "icon": "📻",
         "enabled": True,
     },
     "piano-room": {
