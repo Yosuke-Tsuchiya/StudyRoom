@@ -3051,29 +3051,6 @@ with st.sidebar:
         "ここは発言しなくても参加できる自習室です。"
         "顔出し・音声・チャットなしで、同じ時間に学んでいる人の気配だけを感じられます。"
     )
-    if st.session_state.participation_type == "quick" and st.session_state.joined:
-        st.markdown(
-            f"""
-            <div class="sidebar-notice">
-              <strong>試験運用中です</strong>
-              授業ページからの簡易参加です。表示名や状態は固定され、{QUICK_JOIN_TIMEOUT_MINUTES}分後に自動退室扱いになります。
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-    else:
-        st.markdown(
-            """
-            <div class="sidebar-notice">
-              <strong>試験運用中です</strong>
-              入室後、ブラウザを閉じるなどして更新が止まった場合、3分後に自動退室扱いになります。
-              退室ボタンを押すと、今回取り組んだ科目ごとの学習時間を確認できます。
-              <br><br>
-              ニックネームやコメントには、氏名・学籍番号など、個人が特定される情報は書かないようにしてください。
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
     st.divider()
 
     if quick_join_error:
@@ -3265,7 +3242,7 @@ with st.sidebar:
     st.divider()
     st.subheader("意見・要望")
     st.caption(
-        "このフォームはプロトタイプ改善のためのものです。"
+        "このフォームはStudyRoomの改善に使います。"
         "授業内容の質問や緊急の連絡には使用しないでください。"
     )
     with st.form("feedback_form", clear_on_submit=True):
@@ -3317,6 +3294,27 @@ with st.sidebar:
             st.success("送信しました。ありがとうございます。")
 
     st.divider()
+    if st.session_state.participation_type == "quick" and st.session_state.joined:
+        st.markdown(
+            f"""
+            <div class="sidebar-notice">
+              授業ページからの簡易参加です。表示名や状態は固定され、{QUICK_JOIN_TIMEOUT_MINUTES}分後に自動退室扱いになります。
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+    else:
+        st.markdown(
+            f"""
+            <div class="sidebar-notice">
+              入室後、ブラウザを閉じるなどして更新が止まった場合、{PRESENCE_TIMEOUT_MINUTES}分後に自動退室扱いになります。
+              退室ボタンを押すと、今回取り組んだ科目ごとの学習時間を確認できます。
+              <br><br>
+              ニックネームやコメントには、氏名・学籍番号など、個人が特定される情報は書かないようにしてください。
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
     st.markdown('<div class="sidebar-credit">Copyright 2026 Yosuke Tsuchiya</div>', unsafe_allow_html=True)
 
 
