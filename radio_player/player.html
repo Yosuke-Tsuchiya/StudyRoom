@@ -1,0 +1,45 @@
+<section class="radio">
+  <div class="artwork">
+    <img class="cover" alt="" width="1672" height="941" hidden>
+    <img class="equalizer" alt="" width="600" height="100" hidden>
+  </div>
+  <div class="tuning">
+    <div class="channel-label">
+      <span id="radio-channel-label">チャンネル</span>
+      <span class="description"></span>
+    </div>
+    <details class="channel">
+      <summary class="channel-choice" aria-labelledby="radio-channel-label radio-channel-name">
+        <span class="channel-icon" aria-hidden="true"></span>
+        <span id="radio-channel-name" class="channel-name"></span>
+      </summary>
+      <div class="channel-options"></div>
+    </details>
+  </div>
+  <audio class="audio" loop preload="none"></audio>
+  <div class="controls">
+    <div class="track-info" aria-live="polite" hidden>
+      <span class="track-heading">
+        <span class="track-state">選択中の曲</span>
+        <strong class="track-title"></strong>
+      </span>
+      <span class="track-position"></span>
+    </div>
+    <label class="track-loop-control" hidden>
+      <input class="track-loop" type="checkbox">この曲をループ
+    </label>
+    <div class="playback-buttons">
+      <button class="previous-track" type="button" aria-label="前の曲" title="前の曲" hidden><span class="skip-symbol" aria-hidden="true"></span></button>
+      <button class="play" type="button"><span class="play-symbol" aria-hidden="true"></span><span class="button-label">再生</span></button>
+      <button class="next-track" type="button" aria-label="次の曲" title="次の曲" hidden><span class="skip-symbol" aria-hidden="true"></span></button>
+    </div>
+    <div class="volume-control">
+      <label for="radio-volume">音量</label>
+      <input id="radio-volume" class="volume" type="range" min="0" max="100" value="40">
+      <output class="volume-value">40%</output>
+      <button class="mute" type="button" aria-label="ミュート" title="ミュート"><span class="sound-symbol" aria-hidden="true"></span></button>
+    </div>
+    <a class="youtube" target="_blank" rel="noopener noreferrer" hidden>YouTubeで開く</a>
+  </div>
+  <p class="status" role="status"></p>
+</section>

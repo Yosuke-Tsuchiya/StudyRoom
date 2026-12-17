@@ -1,0 +1,80 @@
+{
+  "campus-cafe": [
+    {
+      "title": "University Café",
+      "path": "campus-cafe-tracks/[StudyRoomRadio_CampusCafe_01]University Café.mp3"
+    },
+    {
+      "title": "Coffee and Quiet",
+      "path": "campus-cafe-tracks/[StudyRoomRadio_CampusCafe_02]Coffee and Quiet.mp3"
+    },
+    {
+      "title": "Afternoon at the Café",
+      "path": "campus-cafe-tracks/[StudyRoomRadio_CampusCafe_03]Afternoon at the Café.mp3"
+    },
+    {
+      "title": "Afternoon Study",
+      "path": "campus-cafe-tracks/[StudyRoomRadio_CampusCafe_04]Afternoon Study.mp3"
+    },
+    {
+      "title": "Quiet Café Swing",
+      "path": "campus-cafe-tracks/[StudyRoomRadio_CampusCafe_05]Quiet Café Swing.mp3"
+    },
+    {
+      "title": "Morning Pastoral",
+      "path": "campus-cafe-tracks/[StudyRoomRadio_CampusCafe_06]Morning Pastoral.mp3"
+    }
+  ],
+  "lo-fi-study": [
+    {
+      "title": "Lo-Fi Afternoon Study",
+      "path": "lo-fi-study-tracks/[StudyRoomRadio_Lo-FiStudy_01]Lo-Fi Afternoon Study.mp3"
+    },
+    {
+      "title": "Late-Afternoon Focus",
+      "path": "lo-fi-study-tracks/[StudyRoomRadio_Lo-FiStudy_02]Late-Afternoon Focus.mp3"
+    },
+    {
+      "title": "Late-Afternoon Study",
+      "path": "lo-fi-study-tracks/[StudyRoomRadio_Lo-FiStudy_03]Late-Afternoon Study.mp3"
+    },
+    {
+      "title": "Lo-Fi Focus Study",
+      "path": "lo-fi-study-tracks/[StudyRoomRadio_Lo-FiStudy_04]Lo-Fi Focus Study.mp3"
+    },
+    {
+      "title": "Vinyl Warmth",
+      "path": "lo-fi-study-tracks/[StudyRoomRadio_Lo-FiStudy_05]Vinyl Warmth.mp3"
+    },
+    {
+      "title": "Warm Rhodes Haze",
+      "path": "lo-fi-study-tracks/[StudyRoomRadio_Lo-FiStudy_06]Warm Rhodes Haze.mp3"
+    }
+  ],
+  "piano-room": [
+    {
+      "title": "Tender Cadence",
+      "path": "piano-room-tracks/[StudyRoomRadio_PianoRoom_01]Tender Cadence.mp3"
+    },
+    {
+      "title": "Morning Light",
+      "path": "piano-room-tracks/[StudyRoomRadio_PianoRoom_02]Morning Light.mp3"
+    },
+    {
+      "title": "Relaxing Afternoon",
+      "path": "piano-room-tracks/[StudyRoomRadio_PianoRoom_03]Relaxing Afternoon.mp3"
+    },
+    {
+      "title": "Autumn Rain on the Veranda",
+      "path": "piano-room-tracks/[StudyRoomRadio_PianoRoom_04]Autumn Rain on the Veranda.mp3"
+    },
+    {
+      "title": "Resolving Chord",
+      "path": "piano-room-tracks/[StudyRoomRadio_PianoRoom_05]Resolving Chord.mp3"
+    },
+    {
+      "title": "Whole-Tone Reverie",
+      "path": "piano-room-tracks/[StudyRoomRadio_PianoRoom_06]Whole-Tone Reverie.mp3"
+    }
+  ]
+}

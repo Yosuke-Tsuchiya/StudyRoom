@@ -11,12 +11,15 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
+from base64 import b64encode
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pandas as pd
 import streamlit as st
 import streamlit.components.v1 as components
+
+from studyroom_radio import ACTIVE_CHANNELS, active_listeners, fetch_radio_usage, init_radio, load_remote_channels, render_radio
 
 APP_TITLE = "StudyRoom"
 DB_PATH = Path(os.getenv("STUDY_ROOM_DB", "study_room.db"))
@@ -556,6 +559,25 @@ header[data-testid="stHeader"] {
     height: 100%;
     min-width: 0;
 }
+.avatar:has(.radio-channel-badge) {
+    margin-inline-start: 6px;
+}
+.radio-channel-badge {
+    position: absolute;
+    inset-block-start: -8px;
+    inset-inline-start: -13px;
+    z-index: 1;
+    display: inline-grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border: 1px solid #d5b477;
+    border-radius: 50%;
+    background: #fcf0d2;
+    box-shadow: 0 2px 4px rgba(103, 70, 32, .16);
+    font-size: .9rem;
+    line-height: 1;
+}
 .profile-comment {
     position: relative;
     z-index: 1;
@@ -897,6 +919,9 @@ header[data-testid="stHeader"] {
     flex-wrap: wrap;
     justify-content: flex-end;
 }
+.room-counts {
+    display: contents;
+}
 .room-tag {
     border-radius: 999px;
     padding: 2px 9px;
@@ -942,6 +967,132 @@ header[data-testid="stHeader"] {
 }
 @media (max-width: 380px) {
     .room-members {grid-template-columns: 1fr;}
+}
+.st-key-radio_rooms_layout .room-heading {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 6px;
+}
+.st-key-radio_rooms_layout .room-heading h3,
+.st-key-radio_rooms_layout details:has(.room-desk-area) summary strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.st-key-radio_rooms_layout .room-tags {
+    justify-content: flex-start;
+}
+.st-key-radio_rooms_layout .room-counts {
+    display: flex;
+    gap: 4px;
+    max-width: 100%;
+    overflow-x: auto;
+}
+.st-key-radio_rooms_layout details:has(.room-desk-area) summary p {
+    font-size: .78rem;
+    line-height: 1.4;
+}
+.st-key-radio_rooms_layout details:has(.room-desk-area) summary strong {
+    display: block;
+    margin-bottom: 2px;
+    font-size: 1rem;
+}
+@media (max-width: 480px) {
+    .st-key-radio_rooms_layout .room-heading h3,
+    .st-key-radio_rooms_layout details:has(.room-desk-area) summary strong {
+        font-size: clamp(.8rem, 3.8vw, 1rem);
+    }
+    .st-key-radio_rooms_layout .room-counts > span {
+        padding-inline: 4px;
+        font-size: .72rem;
+    }
+}
+@media (max-width: 380px) {
+    .st-key-radio_rooms_layout .activity-room {
+        padding-inline: 10px;
+    }
+    .st-key-radio_rooms_layout .room-heading {
+        padding-inline: 8px;
+    }
+}
+.st-key-radio_main_panel {
+    border-color: #ddcdae;
+    border-radius: 16px;
+    background: radial-gradient(ellipse at top, #fffdf7 0%, #f9f1e1 82%);
+    box-shadow: 0 3px 10px rgba(83, 61, 37, .09);
+}
+.st-key-radio_brand h3 {
+    padding-top: 2px;
+    color: #382a1d;
+    font-family: Georgia, serif;
+    font-size: 1.55rem;
+    letter-spacing: .015em;
+}
+.radio-listeners {
+    display: grid;
+    justify-items: start;
+    gap: .4rem;
+    max-width: 580px;
+    margin-inline: auto;
+    padding: .65rem .75rem;
+    border: 1px solid #e1d3b8;
+    border-radius: 10px;
+    background: #f5eddb;
+    color: #544631;
+    font-size: .75rem;
+}
+.radio-listener-channels {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .3rem .45rem;
+}
+.radio-listener-tag {
+    display: inline-grid;
+    grid-template-columns: 1.125rem minmax(0, 1fr);
+    align-items: center;
+    gap: .375rem;
+    max-width: 100%;
+    padding: .15rem .45rem;
+    border-radius: 999px;
+    background: #fffaf0;
+    font-variant-numeric: tabular-nums;
+}
+.radio-listener-icon {
+    text-align: center;
+}
+@media (min-width: 1024px) {
+    .stApp:has(.st-key-radio_rooms_layout) [data-testid="stSidebar"][aria-expanded="true"] {
+        max-width: 268px;
+    }
+    [data-testid="stMainBlockContainer"]:has(.st-key-radio_rooms_layout) {
+        padding-inline: 2rem 1rem;
+    }
+    .st-key-radio_rooms_layout [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] .st-key-radio_main_panel) > [data-testid="stColumn"]:first-child {
+        flex: 1 1 0;
+        min-width: 0;
+    }
+    .st-key-radio_rooms_layout [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:has(.st-key-radio_main_panel) {
+        flex: 0 0 clamp(15rem, 24vw, 21rem);
+        min-width: 0;
+    }
+    .st-key-radio_rooms_layout .room-members {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .st-key-radio_rooms_layout [data-testid="stLayoutWrapper"]:has(> .st-key-radio_main_panel) {
+        position: sticky;
+        top: 4rem;
+        max-height: calc(100dvh - 5rem);
+        overflow-y: auto;
+    }
+}
+@media (width < 1024px) {
+    .st-key-radio_rooms_layout [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] .st-key-radio_main_panel) {
+        flex-direction: column;
+    }
+    .st-key-radio_rooms_layout [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] .st-key-radio_main_panel) > [data-testid="stColumn"] {
+        width: 100%;
+        flex: auto;
+    }
 }
 </style>
 """
@@ -1034,6 +1185,8 @@ def init_db():
             );
             """
         )
+        if RADIO_CHANNELS:
+            init_radio(conn)
         columns = {row["name"] for row in conn.execute("PRAGMA table_info(participants)").fetchall()}
         if "avatar" not in columns:
             conn.execute("ALTER TABLE participants ADD COLUMN avatar TEXT")
@@ -2460,6 +2613,38 @@ def render_page_view_usage(start_at, end_at):
         st.caption("指定期間に集計できる授業ページの記録はありません。")
 
 
+def render_radio_usage(first_day, last_day):
+    with get_conn() as conn:
+        has_history = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'radio_playback_daily'"
+        ).fetchone()
+    if not has_history:
+        st.info("この環境ではStudyRoom Radioの集計を開始していません。")
+        return
+    with get_conn() as conn:
+        rows = [dict(row) for row in fetch_radio_usage(conn, first_day, last_day)]
+    for row in rows:
+        row["channel"] = ACTIVE_CHANNELS.get(row["channel"], {}).get("name", row["channel"])
+    st.caption(
+        "チャンネルを再生し始めた回数と、再生中に届いた状態更新に基づく延べ時間です。"
+        "ミュート中も含みます。ブラウザを閉じた場合などは最後に状態を確認できた時点までを計上します。"
+    )
+    starts, duration = st.columns(2)
+    starts.metric("Radio再生開始回数", f"{sum(row['starts'] for row in rows):,}回")
+    total_seconds = sum(row["seconds"] for row in rows)
+    duration.metric("Radio延べ再生時間", format_duration_seconds(total_seconds) if total_seconds else "0分")
+    headers = [("date", "日付"), ("channel", "チャンネル"), ("starts", "再生開始回数"), ("minutes", "延べ再生時間（分）")]
+    st.download_button("Radio再生集計CSV", "\ufeff" + rows_to_csv(headers, rows),
+                       file_name="studyroom_radio_usage.csv", mime="text/csv")
+    if rows:
+        frame = rows_to_dataframe(rows)[[name for name, _ in headers]].rename(columns=dict(headers))
+        st.bar_chart(frame.pivot(index="日付", columns="チャンネル", values="延べ再生時間（分）").fillna(0),
+                     height=240, y_label="延べ再生時間（分）")
+        st.dataframe(frame, width="stretch", hide_index=True)
+    else:
+        st.caption("指定期間に集計できるRadioの再生記録はありません。")
+
+
 def render_usage_overview(active_rooms):
     st.subheader("期間別の利用状況")
     now = datetime.now(JST)
@@ -2510,7 +2695,7 @@ def render_usage_overview(active_rooms):
         with tabs[-2]:
             render_page_view_usage(start_at, period_end)
         with tabs[-1]:
-            st.info("Radioの本番公開後に、チャンネル別の再生回数・再生時間を表示します。")
+            render_radio_usage(first_day, last_day)
     else:
         st.error("終了日は開始日以降にしてください。")
 
@@ -2662,6 +2847,7 @@ def render_admin_dashboard():
             st.caption("意見・要望はまだありません。")
 
 
+RADIO_CHANNELS = load_remote_channels(get_config_value("STUDY_ROOM_RADIO_MEDIA_BASE_URL"))
 init_db()
 
 if is_admin_route():
@@ -2813,6 +2999,37 @@ if quick_join_request:
     st.stop()
 
 sync_session_id_to_url()
+
+@st.fragment(run_every="10s")
+def radio_listener_summary():
+    with get_conn() as conn:
+        listeners = active_listeners(conn)
+    channel_counts = {channel: 0 for channel in RADIO_CHANNELS}
+    for channel in listeners.values():
+        if channel in channel_counts:
+            channel_counts[channel] += 1
+    counts = "".join(
+        '<span class="radio-listener-tag">'
+        f'<span class="radio-listener-icon" aria-hidden="true">{safe_text(info["icon"])}</span>'
+        f'<span>{safe_text(info["name"])} {channel_counts[channel]}人</span>'
+        '</span>'
+        for channel, info in RADIO_CHANNELS.items()
+    )
+    st.html(
+        '<div class="radio-listeners">'
+        f'<strong>🎧 Radioで再生中 {len(listeners)}人</strong>'
+        f'<div class="radio-listener-channels">{counts}</div>'
+        '</div>'
+    )
+
+
+@st.fragment
+def radio_player_area():
+    if st.session_state.joined:
+        render_radio(get_conn, st.session_state.session_id, RADIO_CHANNELS)
+    else:
+        st.caption("入室すると学習用BGMを再生できます。")
+
 
 with st.sidebar:
     st.markdown(
@@ -3121,6 +3338,10 @@ def live_area():
             )
 
     participants = list(fetch_participants()) + load_unchecked_participants()
+    radio_playback = {}
+    if RADIO_CHANNELS:
+        with get_conn() as conn:
+            radio_playback = active_listeners(conn, audible_only=False)
     unique_activities = len({p["activity"] for p in participants})
 
     with sidebar_status.container():
@@ -3188,9 +3409,8 @@ def live_area():
         tags = [f'<span class="room-count">{room_count_text}</span>']
         tags.append(f'<span class="room-tag recent">{safe_text(recent_24h_text)}</span>')
         tags.append(f'<span class="room-tag recent">{safe_text(recent_7d_text)}</span>')
-        if is_my_room:
-            tags.append('<span class="room-tag mine">あなたの部屋</span>')
-        tags_html = "".join(tags)
+        counts_html = "".join(tags)
+        my_room_tag = '<span class="room-tag mine">あなたの部屋</span>' if is_my_room else ""
         member_cards = []
         for p in room_members:
             mine = p["session_id"] == st.session_state.session_id
@@ -3201,6 +3421,12 @@ def live_area():
             is_indirect_presence = participation_type in {"quick", "unchecked"}
             avatar_style = "" if is_indirect_presence else f' style="background:{safe_text(avatar_color)};"'
             you_badge_html = '<span class="you-badge">あなた</span>' if mine else ""
+            radio_channel = RADIO_CHANNELS.get(radio_playback.get(p["session_id"]))
+            radio_badge = (
+                f'<span class="radio-channel-badge" role="img" aria-label="{safe_text(radio_channel["name"])}を再生中" '
+                f'title="{safe_text(radio_channel["name"])}を再生中">{safe_text(radio_channel["icon"])}</span>'
+                if radio_channel else ""
+            )
             comment_text = safe_text(p["comment"] or "一緒に学習中")
             detail_text = safe_text(p["detail"] or "学習中")
             mood_text = safe_text(p["mood"] or "学習中")
@@ -3228,7 +3454,7 @@ def live_area():
                 f'<div class="{card_class}">'
                 '<div class="seat-note">'
                 '<div class="card-top">'
-                f'<div class="avatar"{avatar_style}>{avatar_text}{you_badge_html}</div>'
+                f'<div class="avatar"{avatar_style}>{avatar_text}{radio_badge}{you_badge_html}</div>'
                 '<div class="participant-name">'
                 '<div>'
                 f'<strong>{label}</strong>'
@@ -3263,8 +3489,8 @@ def live_area():
         room_html = (
             f'<section class="{room_classes}">'
             '<div class="room-heading">'
-            f'<h3>📘 {activity_text}</h3>'
-            f'<div class="room-tags">{tags_html}</div>'
+            f'<h3 title="{activity_text}">📘 {activity_text}</h3>'
+            f'<div class="room-tags"><div class="room-counts">{counts_html}</div>{my_room_tag}</div>'
             '</div>'
             f'<div class="room-members">{members_html}</div>'
             '</section>'
@@ -3302,4 +3528,21 @@ def live_area():
     )
 
 
-live_area()
+if RADIO_CHANNELS:
+    with st.container(key="radio_rooms_layout"):
+        rooms_column, radio_column = st.columns(2, gap="medium")
+        with rooms_column:
+            live_area()
+        with radio_column, st.container(key="radio_main_panel", border=True):
+            with st.container(key="radio_brand", gap=None, horizontal_alignment="center"):
+                radio_mark = Path(__file__).with_name("radio_player") / "radio-mark.png"
+                mark_data = b64encode(radio_mark.read_bytes()).decode("ascii")
+                st.html(
+                    f'<img src="data:image/png;base64,{mark_data}" alt="" width="72" height="36" '
+                    'style="display:block;max-width:100%;height:auto;margin-inline:auto">'
+                )
+                st.subheader("StudyRoom Radio", anchor=False, text_alignment="center")
+            radio_player_area()
+            radio_listener_summary()
+else:
+    live_area()
