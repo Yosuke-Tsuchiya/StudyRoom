@@ -22,6 +22,7 @@ import streamlit.components.v1 as components
 from studyroom_radio import ACTIVE_CHANNELS, active_listeners, fetch_radio_usage, init_radio, load_remote_channels, render_radio
 
 APP_TITLE = "StudyRoom"
+RADIO_MEDIA_BASE_URL = "https://studyroom-radio-media.yosuke-tsuchiya.workers.dev"
 DB_PATH = Path(os.getenv("STUDY_ROOM_DB", "study_room.db"))
 PREFERENCES_COOKIE_NAME = "studyroom_preferences"
 PRESENCE_TIMEOUT_MINUTES = 3
@@ -2847,7 +2848,7 @@ def render_admin_dashboard():
             st.caption("意見・要望はまだありません。")
 
 
-RADIO_CHANNELS = load_remote_channels(get_config_value("STUDY_ROOM_RADIO_MEDIA_BASE_URL"))
+RADIO_CHANNELS = load_remote_channels(get_config_value("STUDY_ROOM_RADIO_MEDIA_BASE_URL") or RADIO_MEDIA_BASE_URL)
 init_db()
 
 if is_admin_route():

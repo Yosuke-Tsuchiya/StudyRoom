@@ -1,0 +1,9 @@
+name = "studyroom-radio-media"
+main = "radio_media_worker.js"
+compatibility_date = "2026-12-17"
+workers_dev = true
+preview_urls = false
+
+[[r2_buckets]]
+binding = "RADIO_MEDIA"
+bucket_name = "studyroom-radio-media"

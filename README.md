@@ -116,6 +116,12 @@ STUDY_ROOM_ADMIN_PASSWORD = "任意のパスワード"
 
 入退室履歴はSQLiteの `presence_events` テーブルに保存されます。
 
+### StudyRoom Radioの音源配信
+
+MP3とチャンネル画像はCloudflare R2の `studyroom-radio-media` に置きます。配信用Workerは `wrangler.radio-media.toml` を使ってデプロイします。公開する曲名・曲順・オブジェクト名は `radio_player/media_manifest.json` で管理します。
+
+`STUDY_ROOM_RADIO_MEDIA_BASE_URL` で配信先のHTTPS URLを上書きできます。Radioを一時停止したい環境では、この設定を `off` にするとRadio欄を表示しません。
+
 ## 授業ページからの簡易参加リンク
 
 授業回ごとのページから、StudyRoomの該当する部屋へ簡易参加できます。
