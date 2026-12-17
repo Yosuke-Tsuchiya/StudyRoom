@@ -2576,7 +2576,11 @@ def fetch_page_view_analytics(base_url, token, start_at, end_at):
     query = urllib.parse.urlencode({"from": start_at.isoformat(), "to": end_at.isoformat()})
     request = urllib.request.Request(
         f"{base_url}/admin/page-views.json?{query}",
-        headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/json",
+            "User-Agent": "StudyRoomAdminAnalytics/1.0",
+        },
     )
     with urllib.request.urlopen(request, timeout=5) as response:
         payload = json.load(response)
