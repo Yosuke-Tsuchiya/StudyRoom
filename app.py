@@ -315,6 +315,19 @@ header[data-testid="stHeader"] {
 .study-summary li {
     margin: 2px 0;
 }
+.study-summary ul.study-summary-radio {
+    margin-left: 0;
+    list-style: none;
+}
+.study-summary-radio li {
+    display: grid;
+    grid-template-columns: 1.125rem minmax(0, 1fr);
+    align-items: start;
+    gap: .375rem;
+}
+.study-summary-radio-icon {
+    text-align: center;
+}
 .quick-checkin {
     border: 1px solid rgba(139,96,54,.24);
     border-radius: 12px;
@@ -2402,14 +2415,15 @@ def render_study_summary(summary):
         height=76,
     )
     radio_items = "".join(
-        f"<li>{safe_text(info['icon'])} {safe_text(info['name'])}："
-        f"{format_duration_seconds(summary['radio_seconds'][channel])}</li>"
+        f'<li><span class="study-summary-radio-icon" aria-hidden="true">{safe_text(info["icon"])}</span>'
+        f'<span>{safe_text(info["name"])}：{format_duration_seconds(summary["radio_seconds"][channel])}</span></li>'
         for channel, info in ACTIVE_CHANNELS.items()
         if channel in summary.get("radio_seconds", {})
     )
     if radio_items:
         st.markdown(
-            f'<div class="study-summary"><strong>今回のRadio再生時間</strong><ul>{radio_items}</ul></div>',
+            f'<div class="study-summary"><strong>今回のRadio再生時間</strong>'
+            f'<ul class="study-summary-radio" role="list">{radio_items}</ul></div>',
             unsafe_allow_html=True,
         )
     render_exit_survey(summary)
