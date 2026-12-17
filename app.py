@@ -2417,6 +2417,49 @@ def is_admin_route() -> bool:
     return st.query_params.get("admin") == "1"
 
 
+@st.cache_data(ttl=60, show_spinner=False)
+def fetch_page_view_analytics(base_url, token, start_at, end_at):
+    query = urllib.parse.urlencode({"from": start_at.isoformat(), "to": end_at.isoformat()})
+    request = urllib.request.Request(
+        f"{base_url}/admin/page-views.json?{query}",
+        headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
+    )
+    with urllib.request.urlopen(request, timeout=5) as response:
+        payload = json.load(response)
+    if not isinstance(payload, dict) or payload.get("ok") is not True or not isinstance(payload.get("rows"), list):
+        raise ValueError("Unexpected page view analytics response")
+    return payload
+
+
+def render_page_view_usage(start_at, end_at):
+    st.caption(
+        "授業ページで在室状況の画像が読み込まれた回数です。再読み込みも含みます。"
+        "匿名のため、同じ人の複数回の閲覧や、閲覧後に入室したかどうかは区別できません。"
+        "Workerに残っている直近31日以内の記録を表示します。"
+    )
+    base_url = status_worker_base_url()
+    token = get_config_value("STATUS_IMAGE_WEBHOOK_TOKEN")
+    if not base_url or not token:
+        st.info("@ROOMの集計を表示するには、状態画像Workerの接続設定が必要です。")
+        return
+    try:
+        payload = fetch_page_view_analytics(base_url, token, start_at, end_at)
+    except (OSError, ValueError):
+        st.warning("@ROOMの集計を取得できませんでした。Workerの接続と設定を確認してください。")
+        return
+    rows = sorted(payload["rows"], key=lambda row: (row["date"], row["activity"], row["lesson"]))
+    st.metric("授業ページ表示回数", f"{sum(row['views'] for row in rows):,}回")
+    headers = [("date", "日付"), ("activity", "科目"), ("lesson", "授業回"), ("views", "表示回数")]
+    st.download_button("@ROOM表示回数CSV", "\ufeff" + rows_to_csv(headers, rows),
+                       file_name="studyroom_room_page_views.csv", mime="text/csv")
+    if rows:
+        frame = rows_to_dataframe(rows).rename(columns=dict(headers))
+        st.bar_chart(frame.groupby("日付")["表示回数"].sum(), height=240, y_label="表示回数")
+        st.dataframe(frame, width="stretch", hide_index=True)
+    else:
+        st.caption("指定期間に集計できる授業ページの記録はありません。")
+
+
 def render_usage_overview(active_rooms):
     st.subheader("期間別の利用状況")
     now = datetime.now(JST)
@@ -2426,7 +2469,8 @@ def render_usage_overview(active_rooms):
     last_day = end_col.date_input("終了日", today, max_value=today)
     if first_day <= last_day:
         start_at = datetime.combine(first_day, datetime.min.time(), tzinfo=JST)
-        end_at = min(datetime.combine(last_day + timedelta(days=1), datetime.min.time(), tzinfo=JST), now)
+        period_end = datetime.combine(last_day + timedelta(days=1), datetime.min.time(), tzinfo=JST)
+        end_at = min(period_end, now)
         analytics = fetch_admin_analytics(start_at, end_at)
         first_join = analytics["first_join"]
         if first_join:
@@ -2449,7 +2493,8 @@ def render_usage_overview(active_rooms):
             ("時間帯", "hourly", "時間帯別入室回数", "時間帯CSV", "studyroom_hourly_usage.csv"),
             ("学習時間", "study_time", "部屋別の延べ学習時間", "学習時間CSV", "studyroom_study_time_summary.csv"),
         )
-        for tab, (_, key, title, csv_label, filename) in zip(st.tabs([s[0] for s in sections]), sections):
+        tabs = st.tabs([s[0] for s in sections] + ["@ROOM閲覧", "Radio再生"])
+        for tab, (_, key, title, csv_label, filename) in zip(tabs, sections):
             headers = ANALYTICS_CSV_HEADERS[key]
             rows = analytics[key]
             with tab:
@@ -2462,6 +2507,10 @@ def render_usage_overview(active_rooms):
                     st.dataframe(frame, width="stretch", hide_index=True)
                 else:
                     st.caption("指定期間に集計できる記録はありません。")
+        with tabs[-2]:
+            render_page_view_usage(start_at, period_end)
+        with tabs[-1]:
+            st.info("Radioの本番公開後に、チャンネル別の再生回数・再生時間を表示します。")
     else:
         st.error("終了日は開始日以降にしてください。")
 
