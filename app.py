@@ -182,6 +182,12 @@ header[data-testid="stHeader"] {
     opacity: .82;
     font-size: .88rem;
 }
+[data-testid="stSidebar"] .sidebar-intro {
+    color: #6b523a;
+    font-size: .75rem;
+    line-height: 1.25;
+    margin: 0;
+}
 .sidebar-notice {
     border: 1px solid rgba(139,96,54,.20);
     border-radius: 8px;
@@ -244,6 +250,15 @@ header[data-testid="stHeader"] {
     color: #3f1f1a !important;
     opacity: 1 !important;
 }
+[data-testid="stSidebar"] .st-key-sidebar_exit .stButton > button[kind="secondary"] {
+    border-color: rgba(120,76,35,.28) !important;
+    background: #fff9ef !important;
+    color: #63432a !important;
+    box-shadow: none !important;
+}
+[data-testid="stSidebar"] .st-key-sidebar_exit .stButton > button[kind="secondary"]:hover {
+    background: #f4e8d7 !important;
+}
 [data-testid="stSidebar"] [data-testid="stExpander"] details {
     border: 1px solid rgba(139,96,54,.20);
     border-radius: 8px;
@@ -274,15 +289,6 @@ header[data-testid="stHeader"] {
 }
 [data-testid="InputInstructions"] {
     display: none;
-}
-.room-caption {
-    margin: -.2rem 0 .45rem 0;
-    color: #667085;
-    font-size: .82rem;
-    line-height: 1.35;
-}
-.room-caption div + div {
-    margin-top: 1px;
 }
 .study-summary {
     border: 1px solid rgba(77,145,103,.34);
@@ -3078,6 +3084,7 @@ def render_join_form(course_error):
             value=st.session_state.nickname,
             placeholder="例：でこぴん",
             help="本名や学籍番号は入力しないでください。全角10文字、または半角20文字以内です。",
+            width=260,
         )
         room_col, lesson_col = st.columns([2, 1])
         with room_col:
@@ -3149,10 +3156,19 @@ with st.sidebar:
         unsafe_allow_html=True,
     )
     sidebar_status = st.empty()
-    st.caption(
-        "ここは発言しなくても参加できる自習室です。"
-        "顔出し・音声・チャットなしで、同じ時間に学んでいる人の気配だけを感じられます。"
+    st.markdown(
+        '<div class="sidebar-intro">ここは発言しなくても参加できる自習室です。'
+        '顔出し・音声・チャットなしで、同じ時間に学んでいる人の気配だけを感じられます。</div>',
+        unsafe_allow_html=True,
     )
+    if st.session_state.joined:
+        with st.container(key="sidebar_exit"):
+            if st.button("退室して学習記録を表示する", width="stretch"):
+                st.session_state.last_study_summary = leave_room(st.session_state.session_id)
+                st.session_state.joined = False
+                st.session_state.participation_type = "regular"
+                st.session_state.expires_at = None
+                st.rerun()
     st.divider()
 
     if quick_join_error:
@@ -3418,16 +3434,6 @@ def live_area():
             unsafe_allow_html=True,
         )
 
-    st.subheader("学習中の部屋")
-    st.markdown(
-        """
-        <div class="room-caption">
-          <div>ここには入室中の参加者のニックネーム、コメント、授業回、状態が表示されます。</div>
-          <div>グレーの机は、授業ページを開いている未チェックインの参加者を表しています。</div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
     if not participants:
         st.info("現在はまだ誰もいません。最初の一人として入室してみてください。")
 
@@ -3579,23 +3585,15 @@ def live_area():
 
 
 def render_room_main():
-    if st.session_state.joined:
-        with st.container(border=True):
-            room_col, leave_col = st.columns([3, 2], vertical_alignment="center")
-            with room_col:
-                st.caption("入室中")
-                st.markdown(f"**{safe_text(st.session_state.activity)}** · {safe_text(st.session_state.detail)}")
-            with leave_col:
-                if st.button("退室する", type="primary", width="stretch"):
-                    st.session_state.last_study_summary = leave_room(st.session_state.session_id)
-                    st.session_state.joined = False
-                    st.session_state.participation_type = "regular"
-                    st.session_state.expires_at = None
-                    st.rerun()
-    else:
+    if not st.session_state.joined:
         if st.session_state.last_study_summary:
             render_study_summary(st.session_state.last_study_summary)
         render_join_form(course_lesson_error)
+    with st.container(horizontal=True, vertical_alignment="center"):
+        st.subheader("学習中の部屋", anchor=False)
+        with st.popover("?", help="学習中の部屋の表示について"):
+            st.write("入室中の参加者のニックネーム、コメント、授業回、状態が表示されます。")
+            st.write("グレーの机は、授業ページを開いている未入室の参加者を表しています。")
     live_area()
 
 
