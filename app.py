@@ -250,14 +250,22 @@ header[data-testid="stHeader"] {
     color: #3f1f1a !important;
     opacity: 1 !important;
 }
-[data-testid="stSidebar"] .st-key-sidebar_exit .stButton > button[kind="secondary"] {
-    border-color: rgba(120,76,35,.28) !important;
-    background: #fff9ef !important;
-    color: #63432a !important;
+.st-key-sidebar_exit .stButton {
+    padding-top: .75rem;
+}
+:is(.st-key-join_action, [data-testid="stSidebar"] .st-key-sidebar_exit) button[kind] {
+    border: 1px solid #ad7367 !important;
+    border-radius: 8px !important;
+    background: linear-gradient(180deg, #f0c0ad, #d39787) !important;
+    color: #40201b !important;
+    font-weight: 700 !important;
     box-shadow: none !important;
 }
-[data-testid="stSidebar"] .st-key-sidebar_exit .stButton > button[kind="secondary"]:hover {
-    background: #f4e8d7 !important;
+:is(.st-key-join_action, [data-testid="stSidebar"] .st-key-sidebar_exit) button[kind] p {
+    color: #40201b !important;
+}
+:is(.st-key-join_action, [data-testid="stSidebar"] .st-key-sidebar_exit) button[kind]:hover {
+    background: linear-gradient(180deg, #f5cab9, #ce8a79) !important;
 }
 [data-testid="stSidebar"] [data-testid="stExpander"] details {
     border: 1px solid rgba(139,96,54,.20);
@@ -3086,22 +3094,23 @@ def render_join_form(course_error):
             help="本名や学籍番号は入力しないでください。全角10文字、または半角20文字以内です。",
             width=260,
         )
-        room_col, lesson_col = st.columns([2, 1])
-        with room_col:
+        with st.container(horizontal=True):
             activity = st.selectbox(
                 "入室する部屋",
                 ACTIVITY_OPTIONS,
                 index=ACTIVITY_OPTIONS.index(st.session_state.activity)
                 if st.session_state.activity in ACTIVITY_OPTIONS else 0,
+                width=260,
             )
-        with lesson_col:
             detail = st.selectbox(
                 "授業回",
                 DETAIL_OPTIONS,
                 index=DETAIL_OPTIONS.index(st.session_state.detail)
                 if st.session_state.detail in DETAIL_OPTIONS else 0,
+                width=120,
             )
-        submitted = st.form_submit_button("入室する", type="primary", width="stretch")
+        with st.container(key="join_action"):
+            submitted = st.form_submit_button("入室する", type="primary", width=152)
         if not submitted:
             return
 
@@ -3225,7 +3234,6 @@ with st.sidebar:
                 value="" if st.session_state.avatar == DEFAULT_AVATAR else st.session_state.avatar,
                 placeholder=DEFAULT_AVATAR,
                 max_chars=5,
-                help="教室風の利用状況画像に表示されます。空欄の場合は 🧑‍💻 が表示されます。不適切な文字は使用できません。",
                 key="sidebar_avatar",
             )
             current_avatar_color = normalize_avatar_color(st.session_state.avatar_color)
@@ -3236,7 +3244,9 @@ with st.sidebar:
                 key="sidebar_avatar_color",
             )
             avatar_color = AVATAR_COLOR_OPTIONS[avatar_color_label]
-            st.caption("ここで設定した文字と色は、授業ページの教室画像にも反映されます。")
+            with st.popover("? アイコンの説明"):
+                st.write("文字や絵文字を1つ設定できます。空欄の場合は 🧑‍💻 が表示されます。")
+                st.write("選んだ文字と色は、授業ページの教室画像にも反映されます。")
             comment = st.text_input(
                 "コメント",
                 value=st.session_state.comment or DEFAULT_COMMENT,
@@ -3376,7 +3386,10 @@ with st.sidebar:
               入室後、ブラウザを閉じるなどして更新が止まった場合、{PRESENCE_TIMEOUT_MINUTES}分後に自動退室扱いになります。
               退室ボタンを押すと、今回取り組んだ科目ごとの学習時間を確認できます。
               <br><br>
-              ニックネームやコメントには、氏名・学籍番号など、個人が特定される情報は書かないようにしてください。
+              教室の表示は10秒ごとに更新されます。顔・音声は表示しません。
+              ニックネームやコメントには、本名・学籍番号などの個人情報を書かないでください。
+              <br><br>
+              表示テーマは「System」または「Light」をお使いください。
             </div>
             """,
             unsafe_allow_html=True,
@@ -3577,11 +3590,6 @@ def live_area():
                         ),
                         unsafe_allow_html=True,
                     )
-
-    st.caption(
-        "表示は10秒ごとに更新されます。顔・音声・学籍番号は表示しません。  \n"
-        "Darkモードには対応していません。SystemもしくはLightモードでご利用ください。"
-    )
 
 
 def render_room_main():
