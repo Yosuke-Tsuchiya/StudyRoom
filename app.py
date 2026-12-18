@@ -3136,7 +3136,7 @@ def render_join_form(course_error):
                     if st.session_state.detail in DETAIL_OPTIONS else 0,
                     width=120,
                 )
-        with st.container(key="join_action", horizontal=True, horizontal_alignment="right"):
+        with st.container(key="join_action", horizontal=True, horizontal_alignment="center"):
             submitted = st.form_submit_button("入室する", type="primary", width=152)
         if not submitted:
             return
@@ -3372,7 +3372,8 @@ with st.sidebar:
     st.link_button("Discordで相談・情報交換", DISCORD_INVITE_URL, width="stretch")
     st.caption("利用にはDiscordアカウントが必要です。")
 
-    with st.expander("意見・要望"), st.form("feedback_form", clear_on_submit=True, border=False):
+    st.markdown("**意見・要望**")
+    with st.form("feedback_form", clear_on_submit=True, border=False):
         st.caption("StudyRoomの改善提案や不具合をお知らせください。")
         feedback_category = st.selectbox(
             "種類",
