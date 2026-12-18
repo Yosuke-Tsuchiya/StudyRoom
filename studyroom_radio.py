@@ -13,7 +13,7 @@ CHANNELS = {
         "name": "Campus Cafe",
         "genre": "Bossa Nova",
         "description": "カフェで勉強する気分を楽しめる、穏やかなボサノバ。",
-        "videoId": "TO81Iqu2K-A",
+        "videoId": "wB0hd6WkJaU",
         "audioFile": "campus-cafe-01.mp3",
         "playlistPrefix": "StudyRoomRadio_CampusCafe",
         "coverFile": "campus-cafe.png",
@@ -24,7 +24,7 @@ CHANNELS = {
     "lo-fi-study": {
         "name": "Lo-Fi Study",
         "genre": "Lo-Fi Hip Hop",
-        "videoId": "x254dzoNTHA",
+        "videoId": "Ug1OkAwsO4Q",
         "audioFile": "lo-fi-study-vol-1.mp3",
         "playlistPrefix": "StudyRoomRadio_Lo-FiStudy",
         "coverFile": "lo-fi-study.png",
@@ -35,7 +35,7 @@ CHANNELS = {
     "piano-room": {
         "name": "Piano Room",
         "genre": "Soft Piano",
-        "videoId": "1Oc5Ybya6Ys",
+        "videoId": "wB0hd6WkJaU",
         "audioFile": "piano-room.mp3",
         "playlistPrefix": "StudyRoomRadio_PianoRoom",
         "coverFile": "piano-room.png",
