@@ -182,12 +182,6 @@ header[data-testid="stHeader"] {
     opacity: .82;
     font-size: .88rem;
 }
-[data-testid="stSidebar"] .sidebar-intro {
-    color: #6b523a;
-    font-size: .75rem;
-    line-height: 1.25;
-    margin: 0;
-}
 .sidebar-notice {
     border: 1px solid rgba(139,96,54,.20);
     border-radius: 8px;
@@ -266,6 +260,35 @@ header[data-testid="stHeader"] {
 }
 :is(.st-key-join_action, [data-testid="stSidebar"] .st-key-sidebar_exit) button[kind]:hover {
     background: linear-gradient(180deg, #f5cab9, #ce8a79) !important;
+}
+.st-key-join_panel [data-testid="stForm"] {
+    padding: clamp(1rem, 3vw, 1.75rem);
+    border: 1px solid #dcc8ad;
+    border-radius: 16px;
+    background: linear-gradient(145deg, #fffcf6, #f9efe0);
+    box-shadow: 0 6px 18px rgba(94, 60, 31, .07);
+}
+.st-key-join_panel h3 {
+    border-inline-start: 3px solid #c98071;
+    padding-inline-start: .7rem;
+    color: #4d3323;
+}
+.st-key-join_panel [data-baseweb="input"],
+.st-key-join_panel [data-baseweb="select"] > div {
+    background-color: #fffdf8;
+}
+.st-key-join_action {
+    padding-top: .25rem;
+}
+@media (max-width: 600px) {
+    .st-key-join_fields [data-testid="stHorizontalBlock"] {
+        flex-direction: column;
+        gap: .75rem;
+    }
+    .st-key-join_fields [data-testid="stColumn"] {
+        width: 100%;
+        flex: auto;
+    }
 }
 [data-testid="stSidebar"] [data-testid="stExpander"] details {
     border: 1px solid rgba(139,96,54,.20);
@@ -3085,31 +3108,35 @@ def render_join_form(course_error):
     if course_error:
         st.error(course_error)
 
-    with st.form("join_room"):
-        st.subheader("入室する", anchor=False)
-        nickname = st.text_input(
-            "ニックネーム",
-            value=st.session_state.nickname,
-            placeholder="例：でこぴん",
-            help="本名や学籍番号は入力しないでください。全角10文字、または半角20文字以内です。",
-            width=260,
-        )
-        with st.container(horizontal=True):
-            activity = st.selectbox(
-                "入室する部屋",
-                ACTIVITY_OPTIONS,
-                index=ACTIVITY_OPTIONS.index(st.session_state.activity)
-                if st.session_state.activity in ACTIVITY_OPTIONS else 0,
-                width=260,
-            )
-            detail = st.selectbox(
-                "授業回",
-                DETAIL_OPTIONS,
-                index=DETAIL_OPTIONS.index(st.session_state.detail)
-                if st.session_state.detail in DETAIL_OPTIONS else 0,
-                width=120,
-            )
-        with st.container(key="join_action"):
+    with st.container(key="join_panel", width=740), st.form("join_room"):
+        st.subheader("入室", anchor=False)
+        with st.container(key="join_fields"):
+            name_col, room_col, lesson_col = st.columns([5, 7, 3], gap="small")
+            with name_col:
+                nickname = st.text_input(
+                    "ニックネーム",
+                    value=st.session_state.nickname,
+                    placeholder="例：でこぴん",
+                    help="本名や学籍番号は入力しないでください。全角10文字、または半角20文字以内です。",
+                    width=260,
+                )
+            with room_col:
+                activity = st.selectbox(
+                    "入室する部屋",
+                    ACTIVITY_OPTIONS,
+                    index=ACTIVITY_OPTIONS.index(st.session_state.activity)
+                    if st.session_state.activity in ACTIVITY_OPTIONS else 0,
+                    width=260,
+                )
+            with lesson_col:
+                detail = st.selectbox(
+                    "授業回",
+                    DETAIL_OPTIONS,
+                    index=DETAIL_OPTIONS.index(st.session_state.detail)
+                    if st.session_state.detail in DETAIL_OPTIONS else 0,
+                    width=120,
+                )
+        with st.container(key="join_action", horizontal=True, horizontal_alignment="right"):
             submitted = st.form_submit_button("入室する", type="primary", width=152)
         if not submitted:
             return
@@ -3168,10 +3195,12 @@ def render_sidebar_notice():
         st.markdown(
             f"""
             <div class="sidebar-notice">
+              ここは発言しなくても参加できる自習室です。顔出し・音声・チャットなしで、同じ時間に学んでいる人の気配を感じられます。
+              <br><br>
               入室後、ブラウザを閉じるなどして更新が止まった場合、{PRESENCE_TIMEOUT_MINUTES}分後に自動退室扱いになります。
               退室ボタンを押すと、今回取り組んだ科目ごとの学習時間を確認できます。
               <br><br>
-              教室の表示は10秒ごとに更新されます。顔・音声は表示しません。
+              教室の表示は10秒ごとに更新されます。
               ニックネームやコメントには、本名・学籍番号などの個人情報を書かないでください。
               <br><br>
               表示テーマは「System」または「Light」をお使いください。
@@ -3192,11 +3221,6 @@ with st.sidebar:
         unsafe_allow_html=True,
     )
     sidebar_status = st.empty()
-    st.markdown(
-        '<div class="sidebar-intro">ここは発言しなくても参加できる自習室です。'
-        '顔出し・音声・チャットなしで、同じ時間に学んでいる人の気配だけを感じられます。</div>',
-        unsafe_allow_html=True,
-    )
     if st.session_state.joined:
         with st.container(key="sidebar_exit"):
             if st.button("退室して学習記録を表示する", width="stretch"):
