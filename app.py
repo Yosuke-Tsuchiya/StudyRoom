@@ -3154,6 +3154,33 @@ def render_join_form(course_error):
     st.rerun()
 
 
+def render_sidebar_notice():
+    if st.session_state.participation_type == "quick" and st.session_state.joined:
+        st.markdown(
+            f"""
+            <div class="sidebar-notice">
+              授業ページからの簡易参加です。表示名や状態は固定され、{QUICK_JOIN_TIMEOUT_MINUTES}分後に自動退室扱いになります。
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+    else:
+        st.markdown(
+            f"""
+            <div class="sidebar-notice">
+              入室後、ブラウザを閉じるなどして更新が止まった場合、{PRESENCE_TIMEOUT_MINUTES}分後に自動退室扱いになります。
+              退室ボタンを押すと、今回取り組んだ科目ごとの学習時間を確認できます。
+              <br><br>
+              教室の表示は10秒ごとに更新されます。顔・音声は表示しません。
+              ニックネームやコメントには、本名・学籍番号などの個人情報を書かないでください。
+              <br><br>
+              表示テーマは「System」または「Light」をお使いください。
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+
 with st.sidebar:
     st.markdown(
         """
@@ -3178,6 +3205,8 @@ with st.sidebar:
                 st.session_state.participation_type = "regular"
                 st.session_state.expires_at = None
                 st.rerun()
+    else:
+        render_sidebar_notice()
     st.divider()
 
     if quick_join_error:
@@ -3234,6 +3263,7 @@ with st.sidebar:
                 value="" if st.session_state.avatar == DEFAULT_AVATAR else st.session_state.avatar,
                 placeholder=DEFAULT_AVATAR,
                 max_chars=5,
+                help="文字や絵文字を1つ設定できます。空欄の場合は 🧑‍💻 が表示されます。設定した文字は授業ページの教室画像にも反映されます。",
                 key="sidebar_avatar",
             )
             current_avatar_color = normalize_avatar_color(st.session_state.avatar_color)
@@ -3241,12 +3271,10 @@ with st.sidebar:
                 "アイコンの色",
                 list(AVATAR_COLOR_OPTIONS.keys()),
                 index=list(AVATAR_COLOR_OPTIONS.values()).index(current_avatar_color),
+                help="アイコンの背景色を選びます。設定した色は授業ページの教室画像にも反映されます。",
                 key="sidebar_avatar_color",
             )
             avatar_color = AVATAR_COLOR_OPTIONS[avatar_color_label]
-            with st.popover("? アイコンの説明"):
-                st.write("文字や絵文字を1つ設定できます。空欄の場合は 🧑‍💻 が表示されます。")
-                st.write("選んだ文字と色は、授業ページの教室画像にも反映されます。")
             comment = st.text_input(
                 "コメント",
                 value=st.session_state.comment or DEFAULT_COMMENT,
@@ -3370,30 +3398,8 @@ with st.sidebar:
             st.success("送信しました。ありがとうございます。")
 
     st.divider()
-    if st.session_state.participation_type == "quick" and st.session_state.joined:
-        st.markdown(
-            f"""
-            <div class="sidebar-notice">
-              授業ページからの簡易参加です。表示名や状態は固定され、{QUICK_JOIN_TIMEOUT_MINUTES}分後に自動退室扱いになります。
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-    else:
-        st.markdown(
-            f"""
-            <div class="sidebar-notice">
-              入室後、ブラウザを閉じるなどして更新が止まった場合、{PRESENCE_TIMEOUT_MINUTES}分後に自動退室扱いになります。
-              退室ボタンを押すと、今回取り組んだ科目ごとの学習時間を確認できます。
-              <br><br>
-              教室の表示は10秒ごとに更新されます。顔・音声は表示しません。
-              ニックネームやコメントには、本名・学籍番号などの個人情報を書かないでください。
-              <br><br>
-              表示テーマは「System」または「Light」をお使いください。
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
+    if st.session_state.joined:
+        render_sidebar_notice()
     st.markdown('<div class="sidebar-credit">Copyright 2026 Yosuke Tsuchiya</div>', unsafe_allow_html=True)
 
 
@@ -3597,11 +3603,14 @@ def render_room_main():
         if st.session_state.last_study_summary:
             render_study_summary(st.session_state.last_study_summary)
         render_join_form(course_lesson_error)
-    with st.container(horizontal=True, vertical_alignment="center"):
-        st.subheader("学習中の部屋", anchor=False)
-        with st.popover("?", help="学習中の部屋の表示について"):
-            st.write("入室中の参加者のニックネーム、コメント、授業回、状態が表示されます。")
-            st.write("グレーの机は、授業ページを開いている未入室の参加者を表しています。")
+    st.subheader(
+        "学習中の部屋",
+        anchor=False,
+        help=(
+            "入室中の参加者のニックネーム、コメント、授業回、状態が表示されます。\n\n"
+            "グレーの机は、授業ページを開いている未入室の参加者を表しています。"
+        ),
+    )
     live_area()
 
 
