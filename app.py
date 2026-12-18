@@ -762,20 +762,19 @@ header[data-testid="stHeader"] {
     background: #ffe1de;
     border-color: rgba(240,68,56,.28);
 }
-.activity-room {
+.st-key-current_classroom {
     position: relative;
     overflow: hidden;
-    border: 1px solid rgba(104,82,58,.24);
+    border: 1px solid rgba(181,118,32,.44);
     border-radius: 16px;
     padding: 14px 16px 10px 16px;
     margin: 18px 0 18px 0;
     background:
-        linear-gradient(180deg, rgba(247,241,225,.96) 0 260px, rgba(226,199,160,.95) 260px),
-        linear-gradient(90deg, rgba(255,255,255,.45) 0 1px, transparent 1px),
-        #f6efdd;
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.70), 0 12px 28px rgba(65,50,34,.12);
+        linear-gradient(180deg, rgba(250,244,230,.98) 0 260px, rgba(222,199,157,.94) 260px),
+        #f7eed8;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.74), 0 14px 30px rgba(120,76,38,.13);
 }
-.activity-room::before {
+.st-key-current_classroom::before {
     content: "";
     position: absolute;
     top: 18px;
@@ -790,7 +789,7 @@ header[data-testid="stHeader"] {
     box-shadow: 0 4px 10px rgba(91,116,137,.18);
     opacity: .8;
 }
-.activity-room::after {
+.st-key-current_classroom::after {
     content: "";
     position: absolute;
     left: -8%;
@@ -804,19 +803,9 @@ header[data-testid="stHeader"] {
     transform-origin: bottom;
     pointer-events: none;
 }
-.activity-room > * {
+.st-key-current_classroom > * {
     position: relative;
     z-index: 1;
-}
-.activity-room.mine {
-    border-color: rgba(181,118,32,.44);
-    background:
-        linear-gradient(180deg, rgba(250,244,230,.98) 0 260px, rgba(222,199,157,.94) 260px),
-        #f7eed8;
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.74), 0 14px 30px rgba(120,76,38,.13);
-}
-.activity-room.empty {
-    opacity: .7;
 }
 .empty-room {
     border: 1px solid rgba(152,162,179,.18);
@@ -938,7 +927,8 @@ header[data-testid="stHeader"] {
     align-items:center;
     justify-content:space-between;
     gap:12px;
-    margin-bottom: 14px;
+}
+.st-key-current_board {
     min-height: 58px;
     padding: 10px 12px;
     border: 6px solid #a67c52;
@@ -948,6 +938,16 @@ header[data-testid="stHeader"] {
         #295f4e;
     box-shadow: inset 0 0 0 1px rgba(255,255,255,.18), 0 5px 0 rgba(96,64,35,.22);
     color: #fff8dc;
+}
+.st-key-current_board_action button {
+    background: #f3eddb;
+    border-color: #e1d7b9;
+    color: #284a3d;
+    font-weight: 650;
+}
+.st-key-current_board_action button:hover {
+    background: #fff8df;
+    color: #284a3d;
 }
 .room-heading h3 {
     margin:0;
@@ -981,9 +981,6 @@ header[data-testid="stHeader"] {
     background: rgba(255,255,255,.13);
     color: #fff8dc;
     white-space: nowrap;
-}
-.room-tag.mine {
-    background: rgba(255,236,153,.24);
 }
 .room-tag.recent {
     background: rgba(255,255,255,.10);
@@ -1060,10 +1057,10 @@ header[data-testid="stHeader"] {
     }
 }
 @media (max-width: 380px) {
-    .st-key-radio_rooms_layout .activity-room {
+    .st-key-radio_rooms_layout .st-key-current_classroom {
         padding-inline: 10px;
     }
-    .st-key-radio_rooms_layout .room-heading {
+    .st-key-radio_rooms_layout .st-key-current_board {
         padding-inline: 8px;
     }
 }
@@ -3527,7 +3524,6 @@ def live_area():
         room_members = sorted(room_members, key=participant_sort_key)
         activity_text = safe_text(activity)
         is_my_room = st.session_state.joined and activity == st.session_state.activity
-        room_classes = "activity-room mine" if is_my_room else "activity-room"
         room_count_text = f"{len(room_members)}人が学習中"
         recent_counts = fetch_recent_activity_entry_counts(activity)
         recent_24h_text = f"最近24h {recent_counts['24h']}人"
@@ -3536,7 +3532,6 @@ def live_area():
         tags.append(f'<span class="room-tag recent">{safe_text(recent_24h_text)}</span>')
         tags.append(f'<span class="room-tag recent">{safe_text(recent_7d_text)}</span>')
         counts_html = "".join(tags)
-        my_room_tag = '<span class="room-tag mine">あなたの部屋</span>' if is_my_room else ""
         member_cards = []
         for p in room_members:
             mine = p["session_id"] == st.session_state.session_id
@@ -3612,26 +3607,27 @@ def live_area():
             )
 
         members_html = "".join(member_cards)
-        room_html = (
-            f'<section class="{room_classes}">'
-            '<div class="room-heading">'
-            f'<h3 title="{activity_text}">📘 {activity_text}</h3>'
-            f'<div class="room-tags"><div class="room-counts">{counts_html}</div>{my_room_tag}</div>'
-            '</div>'
-            f'<div class="room-members">{members_html}</div>'
-            '</section>'
-        )
         if is_my_room:
-            st.markdown(room_html, unsafe_allow_html=True)
-            if activity not in ROOMS_WITHOUT_LESSONS:
-                st.button(
-                    "授業回を変更",
-                    key=f"current_lesson_{activity}",
-                    on_click=toggle_room_lesson_picker,
-                    args=(activity,),
-                )
-                if st.session_state.get("room_lesson_picker") == activity:
+            with st.container(key="current_classroom"):
+                with st.container(key="current_board", gap="small"):
+                    st.markdown(
+                        '<div class="room-heading">'
+                        f'<h3 title="{activity_text}">📘 {activity_text}</h3>'
+                        f'<div class="room-tags"><div class="room-counts">{counts_html}</div></div>'
+                        '</div>',
+                        unsafe_allow_html=True,
+                    )
+                    if activity not in ROOMS_WITHOUT_LESSONS:
+                        with st.container(key="current_board_action", horizontal=True, horizontal_alignment="right"):
+                            st.button(
+                                "授業回を変更",
+                                key=f"current_lesson_{activity}",
+                                on_click=toggle_room_lesson_picker,
+                                args=(activity,),
+                            )
+                if activity not in ROOMS_WITHOUT_LESSONS and st.session_state.get("room_lesson_picker") == activity:
                     render_room_lessons(activity)
+                st.markdown(f'<div class="room-members">{members_html}</div>', unsafe_allow_html=True)
         else:
             expander_label = f"📘 {activity}　{room_count_text}　{recent_24h_text} / {recent_7d_text}"
             with st.expander(expander_label, expanded=False):
@@ -3653,7 +3649,9 @@ def live_area():
     if empty_rooms and st.session_state.joined:
         selected = st.session_state.get("room_lesson_picker")
         selecting_empty_room = any(activity == selected for activity, _ in empty_rooms)
-        with st.expander("空き部屋を見る", expanded=selecting_empty_room):
+        with st.expander("空き部屋一覧", expanded=selecting_empty_room):
+            if selecting_empty_room:
+                render_room_lessons(selected)
             with st.container(horizontal=True):
                 for activity, _ in empty_rooms:
                     if activity in ROOMS_WITHOUT_LESSONS:
@@ -3671,10 +3669,8 @@ def live_area():
                             on_click=toggle_room_lesson_picker,
                             args=(activity,),
                         )
-            if selecting_empty_room:
-                render_room_lessons(selected)
     elif empty_rooms:
-        with st.expander("空き部屋を見る", expanded=False):
+        with st.expander("空き部屋一覧", expanded=False):
             st.markdown('<div class="empty-rooms-panel"></div>', unsafe_allow_html=True)
             cols = st.columns(3)
             for i, (activity, _) in enumerate(empty_rooms):
@@ -3701,10 +3697,14 @@ def render_room_main():
         anchor=False,
         help=(
             "入室中の参加者のニックネーム、コメント、授業回、状態が表示されます。\n\n"
-            "グレーの机は、授業ページを開いている未入室の参加者を表しています。\n\n"
-            "入室中は、教室や空き部屋を開いて移動できます。"
+            "グレーの机は、授業ページを開いている未入室の参加者を表しています。"
         ),
     )
+    if st.session_state.joined:
+        st.caption(
+            "**部屋を移動**　部屋名を開き、授業のある部屋では授業回を選びます。空いている部屋は「空き部屋一覧」から選べます。  \n"
+            "**授業回を変更**　今いる教室の黒板にある「授業回を変更」から選びます。"
+        )
     live_area()
 
 
