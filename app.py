@@ -52,6 +52,7 @@ ACTIVITY_OPTIONS = [
     "資格勉強",
 ]
 DETAIL_OPTIONS = [f"第{i}回" for i in range(1, 9)] + ["その他"]
+ROOMS_WITHOUT_LESSONS = {"フリールーム", "資格勉強"}
 MOOD_OPTIONS = [
     "動画視聴中",
     "課題に取り組み中",
@@ -1395,13 +1396,6 @@ def start_study_segment(conn, session_id, activity, detail, participation_type="
     )
 
 
-def switch_study_segment(session_id, activity, detail, participation_type="regular"):
-    current = now_iso()
-    with get_conn() as conn:
-        close_open_study_segment(conn, session_id, current)
-        start_study_segment(conn, session_id, activity, detail, participation_type, current)
-
-
 def format_duration_seconds(total_seconds) -> str:
     total_seconds = max(0, int(total_seconds))
     total_minutes = total_seconds // 60
@@ -1475,9 +1469,17 @@ def upsert_presence(
     event_type=None,
     participation_type="regular",
     expires_at=None,
+    switch_segment=False,
 ):
-    current = now_iso()
     with get_conn() as conn:
+        if switch_segment:
+            conn.execute("BEGIN IMMEDIATE")
+            previous = conn.execute(
+                "SELECT activity, detail FROM participants WHERE session_id = ?", (session_id,)
+            ).fetchone()
+            if previous is not None and tuple(previous) == (activity, detail):
+                return
+        current = now_iso()
         conn.execute(
             """
             INSERT INTO participants
@@ -1516,7 +1518,7 @@ def upsert_presence(
             ),
         )
         if event_type:
-            if event_type == "入室":
+            if event_type == "入室" or switch_segment:
                 close_open_study_segment(conn, session_id, current)
                 start_study_segment(conn, session_id, activity, detail, participation_type, current)
             log_presence_event(
@@ -3159,11 +3161,11 @@ def render_join_form(course_error):
         nickname,
         avatar,
         st.session_state.avatar_color,
-        activity,
-        detail,
-        comment,
-        st.session_state.mood,
-        st.session_state.difficulty,
+        comment=comment,
+        activity=activity,
+        detail=detail,
+        mood=st.session_state.mood,
+        difficulty=st.session_state.difficulty,
         event_type="入室",
     )
     st.session_state.update(
@@ -3176,6 +3178,7 @@ def render_join_form(course_error):
         expires_at=None,
         quick_join_registered_key=None,
         last_study_summary=None,
+        room_lesson_picker=None,
         joined=True,
     )
     st.rerun()
@@ -3208,6 +3211,48 @@ def render_sidebar_notice():
             """,
             unsafe_allow_html=True,
         )
+
+
+def move_to_study_room(activity, detail):
+    if not st.session_state.joined:
+        return
+
+    upsert_presence(
+        st.session_state.session_id,
+        st.session_state.nickname,
+        st.session_state.avatar,
+        st.session_state.avatar_color,
+        st.session_state.comment,
+        activity,
+        detail,
+        st.session_state.mood,
+        st.session_state.difficulty,
+        event_type="更新",
+        switch_segment=True,
+    )
+    st.session_state.update(activity=activity, detail=detail, room_selection_changed=True, room_lesson_picker=None)
+
+
+def toggle_room_lesson_picker(activity):
+    selected = st.session_state.get("room_lesson_picker")
+    st.session_state.room_lesson_picker = None if selected == activity else activity
+
+
+def render_room_lessons(activity):
+    is_current = activity == st.session_state.activity
+    st.caption(
+        f"現在の授業回は {st.session_state.detail} です。"
+        if is_current else f"{activity}の授業回を選んでください。"
+    )
+    with st.container(horizontal=True, gap="small"):
+        for detail in DETAIL_OPTIONS:
+            st.button(
+                detail,
+                key=f"room_lesson_{activity}_{detail}",
+                disabled=is_current and detail == st.session_state.detail,
+                on_click=move_to_study_room,
+                args=(activity, detail),
+            )
 
 
 with st.sidebar:
@@ -3259,21 +3304,6 @@ with st.sidebar:
         )
     elif st.session_state.joined:
         with st.form("studyroom_sidebar_profile"):
-            st.subheader("学習内容", anchor=False)
-            activity = st.selectbox(
-                "部屋",
-                ACTIVITY_OPTIONS,
-                index=ACTIVITY_OPTIONS.index(st.session_state.activity)
-                if st.session_state.activity in ACTIVITY_OPTIONS else 0,
-                key="sidebar_activity",
-            )
-            detail = st.selectbox(
-                "授業回",
-                DETAIL_OPTIONS,
-                index=DETAIL_OPTIONS.index(st.session_state.detail)
-                if st.session_state.detail in DETAIL_OPTIONS else 0,
-                key="sidebar_lesson",
-            )
             st.subheader("表示情報の変更", anchor=False)
             nickname = st.text_input(
                 "ニックネーム",
@@ -3337,29 +3367,23 @@ with st.sidebar:
             elif comment_error:
                 st.error(comment_error)
             else:
-                previous_activity = st.session_state.activity
-                previous_detail = st.session_state.detail
                 st.session_state.nickname = cleaned
                 st.session_state.avatar = cleaned_avatar
                 st.session_state.avatar_color = avatar_color
                 st.session_state.comment = cleaned_comment
-                st.session_state.activity = activity
-                st.session_state.detail = detail
                 st.session_state.mood = mood
                 st.session_state.difficulty = difficulty
                 st.session_state.participation_type = "regular"
                 st.session_state.expires_at = None
                 st.session_state.quick_join_registered_key = None
-                if activity != previous_activity or detail != previous_detail:
-                    switch_study_segment(st.session_state.session_id, activity, detail)
                 upsert_presence(
                     st.session_state.session_id,
                     cleaned,
                     cleaned_avatar,
                     avatar_color,
                     cleaned_comment,
-                    activity,
-                    detail,
+                    st.session_state.activity,
+                    st.session_state.detail,
                     mood,
                     difficulty,
                     event_type="更新",
@@ -3430,6 +3454,8 @@ with st.sidebar:
 
 @st.fragment(run_every="10s")
 def live_area():
+    if st.session_state.pop("room_selection_changed", False):
+        persist_preferences_to_browser(current_preferences())
     if st.session_state.joined:
         expires_at = st.session_state.expires_at
         expires_dt = parse_iso_datetime(expires_at)
@@ -3597,15 +3623,57 @@ def live_area():
         )
         if is_my_room:
             st.markdown(room_html, unsafe_allow_html=True)
+            if activity not in ROOMS_WITHOUT_LESSONS:
+                st.button(
+                    "授業回を変更",
+                    key=f"current_lesson_{activity}",
+                    on_click=toggle_room_lesson_picker,
+                    args=(activity,),
+                )
+                if st.session_state.get("room_lesson_picker") == activity:
+                    render_room_lessons(activity)
         else:
             expander_label = f"📘 {activity}　{room_count_text}　{recent_24h_text} / {recent_7d_text}"
             with st.expander(expander_label, expanded=False):
+                if st.session_state.joined:
+                    if activity in ROOMS_WITHOUT_LESSONS:
+                        st.button(
+                            "この部屋に移動",
+                            key=f"move_to_{activity}",
+                            on_click=move_to_study_room,
+                            args=(activity, "その他"),
+                        )
+                    else:
+                        render_room_lessons(activity)
                 st.markdown(
                     f'<div class="room-desk-area"><div class="room-members">{members_html}</div></div>',
                     unsafe_allow_html=True,
                 )
 
-    if empty_rooms:
+    if empty_rooms and st.session_state.joined:
+        selected = st.session_state.get("room_lesson_picker")
+        selecting_empty_room = any(activity == selected for activity, _ in empty_rooms)
+        with st.expander("空き部屋を見る", expanded=selecting_empty_room):
+            with st.container(horizontal=True):
+                for activity, _ in empty_rooms:
+                    if activity in ROOMS_WITHOUT_LESSONS:
+                        st.button(
+                            activity,
+                            key=f"move_to_{activity}",
+                            help=f"{activity}に移動します。",
+                            on_click=move_to_study_room,
+                            args=(activity, "その他"),
+                        )
+                    else:
+                        st.button(
+                            activity,
+                            key=f"choose_room_{activity}",
+                            on_click=toggle_room_lesson_picker,
+                            args=(activity,),
+                        )
+            if selecting_empty_room:
+                render_room_lessons(selected)
+    elif empty_rooms:
         with st.expander("空き部屋を見る", expanded=False):
             st.markdown('<div class="empty-rooms-panel"></div>', unsafe_allow_html=True)
             cols = st.columns(3)
@@ -3633,7 +3701,8 @@ def render_room_main():
         anchor=False,
         help=(
             "入室中の参加者のニックネーム、コメント、授業回、状態が表示されます。\n\n"
-            "グレーの机は、授業ページを開いている未入室の参加者を表しています。"
+            "グレーの机は、授業ページを開いている未入室の参加者を表しています。\n\n"
+            "入室中は、教室や空き部屋を開いて移動できます。"
         ),
     )
     live_area()
