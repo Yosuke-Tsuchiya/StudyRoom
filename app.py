@@ -3075,6 +3075,77 @@ def radio_player_area():
         st.caption("入室すると学習用BGMを再生できます。")
 
 
+def render_join_form(course_error):
+    if course_error:
+        st.error(course_error)
+
+    with st.form("join_room"):
+        st.subheader("入室する", anchor=False)
+        nickname = st.text_input(
+            "ニックネーム",
+            value=st.session_state.nickname,
+            placeholder="例：でこぴん",
+            help="本名や学籍番号は入力しないでください。全角10文字、または半角20文字以内です。",
+        )
+        room_col, lesson_col = st.columns([2, 1])
+        with room_col:
+            activity = st.selectbox(
+                "入室する部屋",
+                ACTIVITY_OPTIONS,
+                index=ACTIVITY_OPTIONS.index(st.session_state.activity)
+                if st.session_state.activity in ACTIVITY_OPTIONS else 0,
+            )
+        with lesson_col:
+            detail = st.selectbox(
+                "授業回",
+                DETAIL_OPTIONS,
+                index=DETAIL_OPTIONS.index(st.session_state.detail)
+                if st.session_state.detail in DETAIL_OPTIONS else 0,
+            )
+        submitted = st.form_submit_button("入室する", type="primary", width="stretch")
+        if not submitted:
+            return
+
+        nickname = nickname.strip()
+        nickname_error = validate_nickname(nickname)
+        if nickname_error:
+            st.error(nickname_error)
+            return
+
+    avatar = normalize_avatar(st.session_state.avatar)
+    if validate_avatar(avatar):
+        avatar = DEFAULT_AVATAR
+    comment = st.session_state.comment.strip() or DEFAULT_COMMENT
+    if validate_comment(comment):
+        comment = DEFAULT_COMMENT
+
+    upsert_presence(
+        st.session_state.session_id,
+        nickname,
+        avatar,
+        st.session_state.avatar_color,
+        activity,
+        detail,
+        comment,
+        st.session_state.mood,
+        st.session_state.difficulty,
+        event_type="入室",
+    )
+    st.session_state.update(
+        nickname=nickname,
+        avatar=avatar,
+        comment=comment,
+        activity=activity,
+        detail=detail,
+        participation_type="regular",
+        expires_at=None,
+        quick_join_registered_key=None,
+        last_study_summary=None,
+        joined=True,
+    )
+    st.rerun()
+
+
 with st.sidebar:
     st.markdown(
         """
@@ -3094,7 +3165,7 @@ with st.sidebar:
 
     if quick_join_error:
         st.error(quick_join_error)
-    elif course_lesson_error:
+    elif course_lesson_error and st.session_state.joined:
         st.error(course_lesson_error)
 
     if st.session_state.participation_type == "quick" and st.session_state.joined:
@@ -3116,9 +3187,8 @@ with st.sidebar:
             """,
             unsafe_allow_html=True,
         )
-    else:
+    elif st.session_state.joined:
         st.header("入室設定")
-        st.caption("まずはニックネーム、科目、授業回だけで入室できます。前回の設定がある場合は自動で入力されます。")
         nickname = st.text_input(
             "ニックネーム",
             value=st.session_state.nickname,
@@ -3172,102 +3242,60 @@ with st.sidebar:
                 help="具体的な内容は表示せず、参加者カードに体感難易度だけを表示します。",
             )
 
-        if not st.session_state.joined:
-            if st.button("入室する", type="primary", use_container_width=True):
-                cleaned = nickname.strip()
-                cleaned_avatar = normalize_avatar(avatar)
-                cleaned_comment = comment.strip() or DEFAULT_COMMENT
-                nickname_error = validate_nickname(cleaned)
-                avatar_error = validate_avatar(cleaned_avatar)
-                comment_error = validate_comment(cleaned_comment)
-                if nickname_error:
-                    st.error(nickname_error)
-                elif avatar_error:
-                    st.error(avatar_error)
-                elif comment_error:
-                    st.error(comment_error)
-                else:
-                    st.session_state.nickname = cleaned
-                    st.session_state.avatar = cleaned_avatar
-                    st.session_state.avatar_color = avatar_color
-                    st.session_state.comment = cleaned_comment
-                    st.session_state.activity = activity
-                    st.session_state.detail = detail
-                    st.session_state.mood = mood
-                    st.session_state.difficulty = difficulty
-                    st.session_state.participation_type = "regular"
-                    st.session_state.expires_at = None
-                    st.session_state.quick_join_registered_key = None
-                    st.session_state.last_study_summary = None
-                    st.session_state.joined = True
-                    upsert_presence(
-                        st.session_state.session_id,
-                        cleaned,
-                        cleaned_avatar,
-                        avatar_color,
-                        cleaned_comment,
-                        activity,
-                        detail,
-                        mood,
-                        difficulty,
-                        event_type="入室",
-                    )
-                    st.rerun()
-        else:
-            if st.button("学習内容を更新", type="primary", use_container_width=True):
-                cleaned = nickname.strip() or st.session_state.nickname
-                cleaned_avatar = normalize_avatar(avatar)
-                cleaned_comment = comment.strip() or DEFAULT_COMMENT
-                nickname_error = validate_nickname(cleaned)
-                avatar_error = validate_avatar(cleaned_avatar)
-                comment_error = validate_comment(cleaned_comment)
-                if nickname_error:
-                    st.error(nickname_error)
-                elif avatar_error:
-                    st.error(avatar_error)
-                elif comment_error:
-                    st.error(comment_error)
-                else:
-                    previous_activity = st.session_state.activity
-                    previous_detail = st.session_state.detail
-                    st.session_state.nickname = cleaned
-                    st.session_state.avatar = cleaned_avatar
-                    st.session_state.avatar_color = avatar_color
-                    st.session_state.comment = cleaned_comment
-                    st.session_state.activity = activity
-                    st.session_state.detail = detail
-                    st.session_state.mood = mood
-                    st.session_state.difficulty = difficulty
-                    st.session_state.participation_type = "regular"
-                    st.session_state.expires_at = None
-                    st.session_state.quick_join_registered_key = None
-                    if activity != previous_activity or detail != previous_detail:
-                        switch_study_segment(st.session_state.session_id, activity, detail)
-                    upsert_presence(
-                        st.session_state.session_id,
-                        cleaned,
-                        cleaned_avatar,
-                        avatar_color,
-                        cleaned_comment,
-                        activity,
-                        detail,
-                        mood,
-                        difficulty,
-                        event_type="更新",
-                    )
-                    persist_preferences_to_browser(current_preferences())
-                    st.success("表示を更新しました。")
-
-            st.markdown(
-                '<div class="leave-room-note">退室すると、今回の学習時間を確認できます。</div>',
-                unsafe_allow_html=True,
-            )
-            if st.button("退室して学習時間を確認", type="secondary", use_container_width=True):
-                st.session_state.last_study_summary = leave_room(st.session_state.session_id)
-                st.session_state.joined = False
+        if st.button("学習内容を更新", type="primary", use_container_width=True):
+            cleaned = nickname.strip() or st.session_state.nickname
+            cleaned_avatar = normalize_avatar(avatar)
+            cleaned_comment = comment.strip() or DEFAULT_COMMENT
+            nickname_error = validate_nickname(cleaned)
+            avatar_error = validate_avatar(cleaned_avatar)
+            comment_error = validate_comment(cleaned_comment)
+            if nickname_error:
+                st.error(nickname_error)
+            elif avatar_error:
+                st.error(avatar_error)
+            elif comment_error:
+                st.error(comment_error)
+            else:
+                previous_activity = st.session_state.activity
+                previous_detail = st.session_state.detail
+                st.session_state.nickname = cleaned
+                st.session_state.avatar = cleaned_avatar
+                st.session_state.avatar_color = avatar_color
+                st.session_state.comment = cleaned_comment
+                st.session_state.activity = activity
+                st.session_state.detail = detail
+                st.session_state.mood = mood
+                st.session_state.difficulty = difficulty
                 st.session_state.participation_type = "regular"
                 st.session_state.expires_at = None
-                st.rerun()
+                st.session_state.quick_join_registered_key = None
+                if activity != previous_activity or detail != previous_detail:
+                    switch_study_segment(st.session_state.session_id, activity, detail)
+                upsert_presence(
+                    st.session_state.session_id,
+                    cleaned,
+                    cleaned_avatar,
+                    avatar_color,
+                    cleaned_comment,
+                    activity,
+                    detail,
+                    mood,
+                    difficulty,
+                    event_type="更新",
+                )
+                persist_preferences_to_browser(current_preferences())
+                st.success("表示を更新しました。")
+
+        st.markdown(
+            '<div class="leave-room-note">退室すると、今回の学習時間を確認できます。</div>',
+            unsafe_allow_html=True,
+        )
+        if st.button("退室して学習時間を確認", type="secondary", use_container_width=True):
+            st.session_state.last_study_summary = leave_room(st.session_state.session_id)
+            st.session_state.joined = False
+            st.session_state.participation_type = "regular"
+            st.session_state.expires_at = None
+            st.rerun()
 
     st.divider()
     st.subheader("相談・情報交換")
@@ -3406,9 +3434,6 @@ def live_area():
             """,
             unsafe_allow_html=True,
         )
-
-    if st.session_state.last_study_summary and not st.session_state.joined:
-        render_study_summary(st.session_state.last_study_summary)
 
     st.subheader("学習中の部屋")
     st.markdown(
@@ -3570,11 +3595,19 @@ def live_area():
     )
 
 
+def render_room_main():
+    if not st.session_state.joined:
+        if st.session_state.last_study_summary:
+            render_study_summary(st.session_state.last_study_summary)
+        render_join_form(course_lesson_error)
+    live_area()
+
+
 if RADIO_CHANNELS:
     with st.container(key="radio_rooms_layout"):
         rooms_column, radio_column = st.columns(2, gap="medium")
         with rooms_column:
-            live_area()
+            render_room_main()
         with radio_column, st.container(key="radio_main_panel", border=True):
             with st.container(key="radio_brand", gap=None, horizontal_alignment="center"):
                 radio_mark = Path(__file__).with_name("radio_player") / "radio-mark.png"
@@ -3587,4 +3620,4 @@ if RADIO_CHANNELS:
             radio_player_area()
             radio_listener_summary()
 else:
-    live_area()
+    render_room_main()
