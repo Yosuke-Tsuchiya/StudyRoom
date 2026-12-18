@@ -13,7 +13,7 @@ CHANNELS = {
         "name": "Campus Cafe",
         "genre": "Bossa Nova",
         "description": "カフェで勉強する気分を楽しめる、穏やかなボサノバ。",
-        "videoId": "wB0hd6WkJaU",
+        "videoId": "QysyFCKcgqg",
         "audioFile": "campus-cafe-01.mp3",
         "playlistPrefix": "StudyRoomRadio_CampusCafe",
         "coverFile": "campus-cafe.png",
