@@ -244,14 +244,6 @@ header[data-testid="stHeader"] {
     color: #3f1f1a !important;
     opacity: 1 !important;
 }
-.leave-room-note {
-    border-top: 1px solid rgba(139,96,54,.22);
-    margin: 1.05rem 0 .45rem 0;
-    padding-top: .7rem;
-    color: #7a4d2f;
-    font-size: .76rem;
-    line-height: 1.4;
-}
 [data-testid="stSidebar"] [data-testid="stExpander"] details {
     border: 1px solid rgba(139,96,54,.20);
     border-radius: 8px;
@@ -3188,38 +3180,44 @@ with st.sidebar:
             unsafe_allow_html=True,
         )
     elif st.session_state.joined:
-        st.header("学習設定")
-        nickname = st.text_input(
-            "ニックネーム",
-            value=st.session_state.nickname,
-            placeholder="例：でこぴん",
-            help="本名や学籍番号は入力しない運用を想定しています。全角10文字、または半角20文字以内です。",
-        )
-        activity = st.selectbox(
-            "入室する部屋",
-            ACTIVITY_OPTIONS,
-            index=ACTIVITY_OPTIONS.index(st.session_state.activity)
-            if st.session_state.activity in ACTIVITY_OPTIONS else 0,
-        )
-        detail = st.selectbox(
-            "授業回",
-            DETAIL_OPTIONS,
-            index=DETAIL_OPTIONS.index(st.session_state.detail)
-            if st.session_state.detail in DETAIL_OPTIONS else 0,
-        )
-        with st.expander("詳細設定", expanded=False):
+        with st.form("studyroom_sidebar_profile"):
+            st.subheader("学習内容", anchor=False)
+            activity = st.selectbox(
+                "部屋",
+                ACTIVITY_OPTIONS,
+                index=ACTIVITY_OPTIONS.index(st.session_state.activity)
+                if st.session_state.activity in ACTIVITY_OPTIONS else 0,
+                key="sidebar_activity",
+            )
+            detail = st.selectbox(
+                "授業回",
+                DETAIL_OPTIONS,
+                index=DETAIL_OPTIONS.index(st.session_state.detail)
+                if st.session_state.detail in DETAIL_OPTIONS else 0,
+                key="sidebar_lesson",
+            )
+            st.subheader("プロフィールと表示", anchor=False)
+            nickname = st.text_input(
+                "ニックネーム",
+                value=st.session_state.nickname,
+                placeholder="例：でこぴん",
+                help="本名や学籍番号は入力しない運用を想定しています。全角10文字、または半角20文字以内です。",
+                key="sidebar_nickname",
+            )
             avatar = st.text_input(
                 "アイコンの文字",
                 value="" if st.session_state.avatar == DEFAULT_AVATAR else st.session_state.avatar,
                 placeholder=DEFAULT_AVATAR,
                 max_chars=5,
                 help="教室風の利用状況画像に表示されます。空欄の場合は 🧑‍💻 が表示されます。不適切な文字は使用できません。",
+                key="sidebar_avatar",
             )
             current_avatar_color = normalize_avatar_color(st.session_state.avatar_color)
             avatar_color_label = st.selectbox(
                 "アイコンの色",
                 list(AVATAR_COLOR_OPTIONS.keys()),
                 index=list(AVATAR_COLOR_OPTIONS.values()).index(current_avatar_color),
+                key="sidebar_avatar_color",
             )
             avatar_color = AVATAR_COLOR_OPTIONS[avatar_color_label]
             st.caption("ここで設定した文字と色は、授業ページの教室画像にも反映されます。")
@@ -3228,21 +3226,26 @@ with st.sidebar:
                 value=st.session_state.comment or DEFAULT_COMMENT,
                 placeholder=DEFAULT_COMMENT,
                 help="参加者カードのアイコン横に表示されます。空欄の場合は「一緒に学習中」と表示します。全角20文字、または半角40文字以内です。",
+                key="sidebar_comment",
             )
             mood = st.selectbox(
                 "ひとこと状態",
                 MOOD_OPTIONS,
                 index=MOOD_OPTIONS.index(st.session_state.mood)
                 if st.session_state.mood in MOOD_OPTIONS else 0,
+                key="sidebar_mood",
             )
             difficulty = st.selectbox(
                 "体感難易度",
                 DIFFICULTY_OPTIONS,
                 index=DIFFICULTY_OPTIONS.index(normalize_difficulty(st.session_state.difficulty)),
                 help="具体的な内容は表示せず、参加者カードに体感難易度だけを表示します。",
+                key="sidebar_difficulty",
             )
 
-        if st.button("学習内容を更新", type="primary", use_container_width=True):
+            changes_submitted = st.form_submit_button("変更を反映", width="stretch")
+
+        if changes_submitted:
             cleaned = nickname.strip() or st.session_state.nickname
             cleaned_avatar = normalize_avatar(avatar)
             cleaned_comment = comment.strip() or DEFAULT_COMMENT
@@ -3286,33 +3289,13 @@ with st.sidebar:
                 persist_preferences_to_browser(current_preferences())
                 st.success("表示を更新しました。")
 
-        st.markdown(
-            '<div class="leave-room-note">退室すると、今回の学習時間を確認できます。</div>',
-            unsafe_allow_html=True,
-        )
-        if st.button("退室して学習時間を確認", type="secondary", use_container_width=True):
-            st.session_state.last_study_summary = leave_room(st.session_state.session_id)
-            st.session_state.joined = False
-            st.session_state.participation_type = "regular"
-            st.session_state.expires_at = None
-            st.rerun()
-
     st.divider()
-    st.subheader("相談・情報交換")
-    st.caption(
-        "StudyRoomはチャットなしの自習スペースです。"
-        "同じ授業を学んでいる人どうしで相談や情報交換をしたい場合は、StudyRoom-ChatSpaceをご利用ください。"
-    )
-    st.link_button("Discordを開く", DISCORD_INVITE_URL, use_container_width=True)
-    st.caption("※ StudyRoom-ChatSpaceの利用にはDiscordアカウントが必要です。")
+    st.subheader("相談・お問い合わせ", anchor=False)
+    st.link_button("Discordで相談・情報交換", DISCORD_INVITE_URL, width="stretch")
+    st.caption("利用にはDiscordアカウントが必要です。")
 
-    st.divider()
-    st.subheader("意見・要望")
-    st.caption(
-        "このフォームはStudyRoomの改善に使います。"
-        "授業内容の質問や緊急の連絡には使用しないでください。"
-    )
-    with st.form("feedback_form", clear_on_submit=True):
+    with st.expander("意見・要望"), st.form("feedback_form", clear_on_submit=True, border=False):
+        st.caption("StudyRoomの改善提案や不具合をお知らせください。")
         feedback_category = st.selectbox(
             "種類",
             ["使いやすさ", "機能要望", "不具合", "その他"],
@@ -3596,7 +3579,20 @@ def live_area():
 
 
 def render_room_main():
-    if not st.session_state.joined:
+    if st.session_state.joined:
+        with st.container(border=True):
+            room_col, leave_col = st.columns([3, 2], vertical_alignment="center")
+            with room_col:
+                st.caption("入室中")
+                st.markdown(f"**{safe_text(st.session_state.activity)}** · {safe_text(st.session_state.detail)}")
+            with leave_col:
+                if st.button("退室する", type="primary", width="stretch"):
+                    st.session_state.last_study_summary = leave_room(st.session_state.session_id)
+                    st.session_state.joined = False
+                    st.session_state.participation_type = "regular"
+                    st.session_state.expires_at = None
+                    st.rerun()
+    else:
         if st.session_state.last_study_summary:
             render_study_summary(st.session_state.last_study_summary)
         render_join_form(course_lesson_error)
