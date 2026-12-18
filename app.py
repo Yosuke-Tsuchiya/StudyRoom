@@ -923,13 +923,14 @@ header[data-testid="stHeader"] {
     margin-top: -12px;
 }
 .room-heading {
-    display:flex;
-    align-items:center;
-    justify-content:space-between;
-    gap:12px;
+    display: grid;
+    gap: 6px;
+    min-width: 0;
 }
 .st-key-current_board {
-    min-height: 58px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: end;
     padding: 10px 12px;
     border: 6px solid #a67c52;
     border-radius: 12px;
@@ -939,11 +940,21 @@ header[data-testid="stHeader"] {
     box-shadow: inset 0 0 0 1px rgba(255,255,255,.18), 0 5px 0 rgba(96,64,35,.22);
     color: #fff8dc;
 }
+.st-key-current_board:has(.st-key-current_board_action) {
+    grid-template-columns: minmax(0, 1fr) auto;
+}
 .st-key-current_board_action button {
     background: #f3eddb;
     border-color: #e1d7b9;
     color: #284a3d;
     font-weight: 650;
+    min-height: 2rem;
+    padding: .25rem .65rem;
+    white-space: nowrap;
+}
+.st-key-current_board_action button p {
+    font-size: .8rem;
+    color: #284a3d;
 }
 .st-key-current_board_action button:hover {
     background: #fff8df;
@@ -951,6 +962,7 @@ header[data-testid="stHeader"] {
 }
 .room-heading h3 {
     margin:0;
+    padding: 0;
     font-size:1.08rem;
     color: #fff8dc;
     text-shadow: 0 1px 0 rgba(0,0,0,.18);
@@ -964,15 +976,11 @@ header[data-testid="stHeader"] {
     color: #fff8dc;
     white-space: nowrap;
 }
-.room-tags {
-    display:flex;
-    align-items:center;
-    gap: 6px;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-}
 .room-counts {
-    display: contents;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    min-width: 0;
 }
 .room-tag {
     border-radius: 999px;
@@ -1000,42 +1008,20 @@ header[data-testid="stHeader"] {
 }
 @media (max-width: 760px) {
     .room-members {grid-template-columns: repeat(2, minmax(0, 1fr));}
-    .room-heading {
-        align-items:flex-start;
-        flex-direction: column;
-        gap: 6px;
-    }
     .room-heading h3 {
         font-size: 1rem;
         line-height: 1.35;
         overflow-wrap: anywhere;
     }
-    .room-tags {
-        justify-content: flex-start;
-    }
 }
 @media (max-width: 380px) {
     .room-members {grid-template-columns: 1fr;}
-}
-.st-key-radio_rooms_layout .room-heading {
-    align-items: stretch;
-    flex-direction: column;
-    gap: 6px;
 }
 .st-key-radio_rooms_layout .room-heading h3,
 .st-key-radio_rooms_layout details:has(.room-desk-area) summary strong {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-}
-.st-key-radio_rooms_layout .room-tags {
-    justify-content: flex-start;
-}
-.st-key-radio_rooms_layout .room-counts {
-    display: flex;
-    gap: 4px;
-    max-width: 100%;
-    overflow-x: auto;
 }
 .st-key-radio_rooms_layout details:has(.room-desk-area) summary p {
     font-size: .78rem;
@@ -3451,8 +3437,6 @@ with st.sidebar:
 
 @st.fragment(run_every="10s")
 def live_area():
-    if st.session_state.pop("room_selection_changed", False):
-        persist_preferences_to_browser(current_preferences())
     if st.session_state.joined:
         expires_at = st.session_state.expires_at
         expires_dt = parse_iso_datetime(expires_at)
@@ -3609,16 +3593,15 @@ def live_area():
         members_html = "".join(member_cards)
         if is_my_room:
             with st.container(key="current_classroom"):
-                with st.container(key="current_board", gap="small"):
-                    st.markdown(
+                with st.container(key="current_board", horizontal=True, vertical_alignment="bottom", gap="small"):
+                    st.html(
                         '<div class="room-heading">'
                         f'<h3 title="{activity_text}">📘 {activity_text}</h3>'
-                        f'<div class="room-tags"><div class="room-counts">{counts_html}</div></div>'
-                        '</div>',
-                        unsafe_allow_html=True,
+                        f'<div class="room-counts">{counts_html}</div>'
+                        '</div>'
                     )
                     if activity not in ROOMS_WITHOUT_LESSONS:
-                        with st.container(key="current_board_action", horizontal=True, horizontal_alignment="right"):
+                        with st.container(key="current_board_action", width="content"):
                             st.button(
                                 "授業回を変更",
                                 key=f"current_lesson_{activity}",
@@ -3652,6 +3635,7 @@ def live_area():
         with st.expander("空き部屋一覧", expanded=selecting_empty_room):
             if selecting_empty_room:
                 render_room_lessons(selected)
+                st.divider()
             with st.container(horizontal=True):
                 for activity, _ in empty_rooms:
                     if activity in ROOMS_WITHOUT_LESSONS:
@@ -3685,6 +3669,9 @@ def live_area():
                         ),
                         unsafe_allow_html=True,
                     )
+
+    if st.session_state.pop("room_selection_changed", False):
+        persist_preferences_to_browser(current_preferences())
 
 
 def render_room_main():
