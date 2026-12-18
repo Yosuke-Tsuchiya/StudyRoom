@@ -3274,7 +3274,7 @@ with st.sidebar:
                 if st.session_state.detail in DETAIL_OPTIONS else 0,
                 key="sidebar_lesson",
             )
-            st.subheader("プロフィールと表示", anchor=False)
+            st.subheader("表示情報の変更", anchor=False)
             nickname = st.text_input(
                 "ニックネーム",
                 value=st.session_state.nickname,
