@@ -3109,7 +3109,7 @@ def render_join_form(course_error):
         st.error(course_error)
 
     with st.container(key="join_panel", width=740), st.form("join_room"):
-        st.subheader("入室", anchor=False)
+        st.subheader("オンライン自習室に入室", anchor=False)
         with st.container(key="join_fields"):
             name_col, room_col, lesson_col = st.columns([5, 7, 3], gap="small")
             with name_col:
