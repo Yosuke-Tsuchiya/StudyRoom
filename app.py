@@ -3188,7 +3188,7 @@ with st.sidebar:
             unsafe_allow_html=True,
         )
     elif st.session_state.joined:
-        st.header("入室設定")
+        st.header("学習設定")
         nickname = st.text_input(
             "ニックネーム",
             value=st.session_state.nickname,
