@@ -883,6 +883,9 @@ header[data-testid="stHeader"] {
     padding-inline: var(--room-inline-padding);
     border-top: 1px solid #c9ac80;
 }
+.st-key-current_classroom .room-desk-area {
+    border-top-color: transparent;
+}
 .room-seat {
     --room-row-width: calc(100% * var(--room-desk-columns) + (var(--room-desk-columns) - 1) * var(--room-column-gap) + 2 * var(--room-inline-padding));
     position: relative;
