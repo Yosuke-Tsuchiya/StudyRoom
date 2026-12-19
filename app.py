@@ -1201,6 +1201,40 @@ header[data-testid="stHeader"] {
     background: #f4eadb;
     color: #65513b;
 }
+.st-key-classroom_comment_tools {
+    position: relative;
+}
+.st-key-classroom_comment_tools > [data-testid="stLayoutWrapper"]:has(> .st-key-classroom_comment_popup) {
+    position: absolute;
+    inset: calc(100% + .25rem) auto auto 0;
+    z-index: 10;
+    width: min(100%, 22rem);
+    min-width: 0;
+}
+.st-key-classroom_comment_popup {
+    padding: .9rem;
+    border: 1px solid #ded4c4;
+    border-radius: .85rem;
+    background: #fffcf6;
+    box-shadow: 0 .5rem 1.5rem rgb(62 46 25 / 15%);
+}
+@media (max-width: 600px) {
+    .st-key-classroom_comment_tools > [data-testid="stLayoutWrapper"]:has(> .st-key-classroom_comment_popup) {
+        position: fixed;
+        inset: auto 0 0;
+        z-index: 1000;
+        width: 100%;
+    }
+    .st-key-classroom_comment_popup {
+        max-height: 70dvh;
+        overflow-y: auto;
+        padding: .9rem 1rem max(1rem, env(safe-area-inset-bottom));
+        border-radius: .85rem .85rem 0 0;
+    }
+    .st-key-classroom_comment_popup input {
+        font-size: 16px;
+    }
+}
 .st-key-radio_rooms_layout:not([data-radio-collapsed]) [data-testid="stLayoutWrapper"]:has(> .st-key-radio_restore),
 .st-key-radio_rooms_layout[data-radio-collapsed] [data-testid="stColumn"]:has(.st-key-radio_main_panel) {
     display: none;
@@ -3426,6 +3460,7 @@ with st.sidebar:
                 st.session_state.joined = False
                 st.session_state.participation_type = "regular"
                 st.session_state.expires_at = None
+                st.session_state.classroom_comment_open = False
                 st.rerun()
     else:
         render_sidebar_notice()
@@ -3482,13 +3517,6 @@ with st.sidebar:
                 key="sidebar_avatar_color",
             )
             avatar_color = AVATAR_COLOR_OPTIONS[avatar_color_label]
-            comment = st.text_input(
-                "コメント",
-                value=st.session_state.comment or DEFAULT_COMMENT,
-                placeholder=DEFAULT_COMMENT,
-                help="参加者カードのアイコン横に表示されます。空欄の場合は「一緒に学習中」と表示します。全角20文字、または半角40文字以内です。",
-                key="sidebar_comment",
-            )
             mood = st.selectbox(
                 "ひとこと状態",
                 MOOD_OPTIONS,
@@ -3509,21 +3537,16 @@ with st.sidebar:
         if changes_submitted:
             cleaned = nickname.strip() or st.session_state.nickname
             cleaned_avatar = normalize_avatar(avatar)
-            cleaned_comment = comment.strip() or DEFAULT_COMMENT
             nickname_error = validate_nickname(cleaned)
             avatar_error = validate_avatar(cleaned_avatar)
-            comment_error = validate_comment(cleaned_comment)
             if nickname_error:
                 st.error(nickname_error)
             elif avatar_error:
                 st.error(avatar_error)
-            elif comment_error:
-                st.error(comment_error)
             else:
                 st.session_state.nickname = cleaned
                 st.session_state.avatar = cleaned_avatar
                 st.session_state.avatar_color = avatar_color
-                st.session_state.comment = cleaned_comment
                 st.session_state.mood = mood
                 st.session_state.difficulty = difficulty
                 st.session_state.participation_type = "regular"
@@ -3534,7 +3557,7 @@ with st.sidebar:
                     cleaned,
                     cleaned_avatar,
                     avatar_color,
-                    cleaned_comment,
+                    st.session_state.comment,
                     st.session_state.activity,
                     st.session_state.detail,
                     mood,
@@ -3808,6 +3831,67 @@ def live_area():
         persist_preferences_to_browser(current_preferences())
 
 
+def toggle_classroom_comment():
+    state = st.session_state
+    state.classroom_comment_open = not state.get("classroom_comment_open", False)
+    if state.classroom_comment_open:
+        state.classroom_comment_draft = "" if state.comment == DEFAULT_COMMENT else state.comment
+        state.classroom_comment_error = None
+
+
+def save_classroom_comment():
+    state = st.session_state
+    comment = state.classroom_comment_draft.strip() or DEFAULT_COMMENT
+    state.classroom_comment_error = validate_comment(comment)
+    if state.classroom_comment_error:
+        return
+    if comment != state.comment:
+        upsert_presence(
+            state.session_id,
+            state.nickname,
+            state.avatar,
+            state.avatar_color,
+            comment,
+            state.activity,
+            state.detail,
+            state.mood,
+            state.difficulty,
+            event_type="更新",
+        )
+        state.comment = comment
+        state.classroom_comment_saved = True
+    state.classroom_comment_open = False
+
+
+def render_classroom_comment():
+    has_comment = st.session_state.comment not in ("", DEFAULT_COMMENT)
+    with st.container(key="classroom_comment_tools", gap=None):
+        st.button(
+            "ひとことを編集" if has_comment else "ひとことを書く",
+            key="classroom_comment_toggle",
+            icon=":material/edit:",
+            on_click=toggle_classroom_comment,
+        )
+        if st.session_state.get("classroom_comment_open", False):
+            with st.container(key="classroom_comment_popup"), st.form("classroom_comment", border=False):
+                st.text_input(
+                    "ひとことコメント",
+                    key="classroom_comment_draft",
+                    placeholder="例：今日は第3回を復習",
+                )
+                st.caption(
+                    "机の吹き出しに表示されます。全角20文字、または半角40文字以内。"
+                    "空欄で保存すると「一緒に学習中」に戻ります。"
+                )
+                if st.session_state.classroom_comment_error:
+                    st.error(st.session_state.classroom_comment_error)
+                with st.container(horizontal=True, gap="small"):
+                    st.form_submit_button("保存", type="primary", on_click=save_classroom_comment)
+                    st.form_submit_button("閉じる", on_click=toggle_classroom_comment)
+        if st.session_state.pop("classroom_comment_saved", False):
+            persist_preferences_to_browser(current_preferences())
+
+
 def render_room_main(mark_url=None):
     if not st.session_state.joined:
         if st.session_state.last_study_summary:
@@ -3829,6 +3913,8 @@ def render_room_main(mark_url=None):
             with st.container(key="radio_restore", width="content"):
                 render_radio_panel_toggle(mark_url)
     if st.session_state.joined:
+        if st.session_state.participation_type == "regular":
+            render_classroom_comment()
         st.caption(
             "**部屋を移動**　学習中の部屋を開き、「この部屋に移動」を押します。空いている部屋は「空き部屋一覧」から選べます。  \n"
             "**授業回を変更**　移動直後は「その他」です。黒板の「授業回を変更」から選べます。"
