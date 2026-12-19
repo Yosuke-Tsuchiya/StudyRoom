@@ -770,11 +770,9 @@ header[data-testid="stHeader"] {
     overflow: hidden;
     border: 1px solid rgba(181,118,32,.44);
     border-radius: 16px;
-    padding: 14px 16px 10px 16px;
+    padding-top: 14px;
     margin: 18px 0 18px 0;
-    background:
-        linear-gradient(180deg, rgba(250,244,230,.98) 0 260px, rgba(222,199,157,.94) 260px),
-        #f7eed8;
+    background: #faf4e6;
     box-shadow: inset 0 1px 0 rgba(255,255,255,.74), 0 14px 30px rgba(120,76,38,.13);
 }
 .st-key-current_classroom::before {
@@ -792,7 +790,15 @@ header[data-testid="stHeader"] {
     box-shadow: 0 4px 10px rgba(91,116,137,.18);
     opacity: .8;
 }
-.st-key-current_classroom::after {
+.current-room-desk-area {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    padding: 9px 16px 26px;
+    border-top: 1px solid #c9ac80;
+    background: #dec79d;
+}
+.current-room-desk-area::after {
     content: "";
     position: absolute;
     left: -8%;
@@ -805,6 +811,7 @@ header[data-testid="stHeader"] {
     transform: perspective(620px) rotateX(58deg);
     transform-origin: bottom;
     pointer-events: none;
+    z-index: -1;
 }
 .st-key-current_classroom > * {
     position: relative;
@@ -1030,8 +1037,15 @@ header[data-testid="stHeader"] {
     gap: 16px 10px;
     margin: 18px 0 16px 0;
 }
+.st-key-current_classroom_controls {
+    padding: 0 16px 8px;
+}
 .st-key-current_lesson_picker {
     margin-top: .75rem;
+    padding-bottom: .5rem;
+}
+.current-room-desk-area .room-members {
+    margin: 0;
 }
 @media (max-width: 1280px) {
     .room-members {grid-template-columns: repeat(4, minmax(0, 1fr));}
@@ -1083,7 +1097,8 @@ header[data-testid="stHeader"] {
     }
 }
 @media (max-width: 380px) {
-    .st-key-radio_rooms_layout .st-key-current_classroom {
+    .st-key-current_classroom_controls,
+    .current-room-desk-area {
         padding-inline: 10px;
     }
     .st-key-radio_rooms_layout .st-key-current_board {
@@ -3636,25 +3651,26 @@ def live_area():
         members_html = "".join(member_cards)
         if is_my_room:
             with st.container(key="current_classroom", gap=None):
-                with st.container(key="current_board", horizontal=True, vertical_alignment="bottom", gap="small"):
-                    st.html(
-                        '<div class="room-heading">'
-                        f'<h3 title="{activity_text}">📘 {activity_text}</h3>'
-                        f'<div class="room-counts">{counts_html}</div>'
-                        '</div>'
-                    )
-                    if activity not in ROOMS_WITHOUT_LESSONS:
-                        with st.container(key="current_board_action", width="content"):
-                            st.button(
-                                "授業回を変更",
-                                key=f"current_lesson_{activity}",
-                                on_click=toggle_room_lesson_picker,
-                                args=(activity,),
-                            )
-                if activity not in ROOMS_WITHOUT_LESSONS and st.session_state.get("room_lesson_picker") == activity:
-                    with st.container(key="current_lesson_picker"):
-                        render_room_lessons(activity)
-                st.html(f'<div class="room-members">{members_html}</div>')
+                with st.container(key="current_classroom_controls", gap=None):
+                    with st.container(key="current_board", horizontal=True, vertical_alignment="bottom", gap="small"):
+                        st.html(
+                            '<div class="room-heading">'
+                            f'<h3 title="{activity_text}">📘 {activity_text}</h3>'
+                            f'<div class="room-counts">{counts_html}</div>'
+                            '</div>'
+                        )
+                        if activity not in ROOMS_WITHOUT_LESSONS:
+                            with st.container(key="current_board_action", width="content"):
+                                st.button(
+                                    "授業回を変更",
+                                    key=f"current_lesson_{activity}",
+                                    on_click=toggle_room_lesson_picker,
+                                    args=(activity,),
+                                )
+                    if activity not in ROOMS_WITHOUT_LESSONS and st.session_state.get("room_lesson_picker") == activity:
+                        with st.container(key="current_lesson_picker"):
+                            render_room_lessons(activity)
+                st.html(f'<div class="current-room-desk-area"><div class="room-members">{members_html}</div></div>')
         else:
             desk_html = f'<div class="room-desk-area"><div class="room-members">{members_html}</div></div>'
             room_stats = f"{room_count_text}　{recent_24h_text} / {recent_7d_text}"
