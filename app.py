@@ -812,13 +812,13 @@ header[data-testid="stHeader"] {
 }
 [data-testid="stMain"] [data-testid="stExpander"] details:has(.st-key-empty_room_list) summary {
     min-height: 42px;
-    border-left: 8px solid rgba(102,112,133,.38);
-    background: rgba(248,250,252,.94);
-    color: #475467;
+    border-left: 8px solid #a8733d;
+    background: #f3dfbd;
+    color: #3b2a1b;
     font-weight: 650;
 }
 [data-testid="stMain"] [data-testid="stExpander"] details:has(.st-key-empty_room_list) summary:hover {
-    background: rgba(242,244,247,.96);
+    background: #f7e7ca;
 }
 .st-key-empty_room_list button[kind] {
     border-color: #cbd5e1;
@@ -878,6 +878,11 @@ header[data-testid="stHeader"] {
 }
 [class*="st-key-occupied_room_action_"] button p {
     font-size: .8rem;
+}
+[class*="st-key-occupied_room_action_"] button:hover {
+    border-color: #72818c;
+    background: #e7edf1;
+    color: #2f424f;
 }
 .room-desk-area {
     --room-desk-columns: 3;
@@ -1232,6 +1237,16 @@ header[data-testid="stHeader"] {
     border-radius: .85rem;
     background: #fffcf6;
     box-shadow: 0 .5rem 1.5rem rgb(62 46 25 / 15%);
+}
+.st-key-classroom_comment_popup [data-testid="stFormSubmitButton"] button[kind="primaryFormSubmit"] {
+    border-color: #bf997c;
+    background: #f1dcc9;
+    color: #503422;
+}
+.st-key-classroom_comment_popup [data-testid="stFormSubmitButton"] button[kind="primaryFormSubmit"]:hover {
+    border-color: #ab805e;
+    background: #e9cdb4;
+    color: #442a1b;
 }
 @media (max-width: 600px) {
     .st-key-classroom_comment_tools > [data-testid="stLayoutWrapper"]:has(> .st-key-classroom_comment_popup) {
