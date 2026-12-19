@@ -213,6 +213,19 @@ def load_remote_channels(base_url):
     }
 
 
+def render_radio_panel_toggle(mark_url=None):
+    component = st.components.v2.component(
+        "studyroom_radio_panel_toggle",
+        html='<button class="radio-panel-toggle" type="button"></button>',
+        js=(ASSETS / "panel_toggle.js").read_text(encoding="utf-8"),
+        isolate_styles=False,
+    )
+    component(
+        key="radio_expand_control" if mark_url else "radio_minimize_control",
+        data={"markUrl": mark_url},
+    )
+
+
 def render_radio(get_conn, participant_id, channels):
     component = st.components.v2.component(
         "studyroom_radio",

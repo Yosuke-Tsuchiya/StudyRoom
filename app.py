@@ -26,6 +26,7 @@ from studyroom_radio import (
     init_radio,
     load_remote_channels,
     render_radio,
+    render_radio_panel_toggle,
     summarize_radio_session,
 )
 
@@ -1125,6 +1126,45 @@ header[data-testid="stHeader"] {
     font-family: Georgia, serif;
     font-size: 1.55rem;
     letter-spacing: .015em;
+}
+.st-key-radio_brand {
+    position: relative;
+}
+.st-key-radio_brand > [data-testid="stLayoutWrapper"]:has(> .st-key-radio_minimize) {
+    position: absolute;
+    inset: 0 0 auto auto;
+    z-index: 1;
+}
+.radio-panel-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .5rem;
+    min-height: 2rem;
+    padding: .25rem .65rem;
+    border: 1px solid #ddcdae;
+    border-radius: 8px;
+    background: #fffaf0;
+    color: #544631;
+    font-size: .84rem;
+    font-weight: 650;
+    cursor: pointer;
+}
+.radio-panel-toggle:hover {
+    background: #f3e7d0;
+}
+.radio-panel-toggle:focus-visible {
+    outline: 2px solid #8e633e;
+    outline-offset: 2px;
+}
+.radio-panel-toggle[data-radio-toggle="minimize"] {
+    width: 2rem;
+    padding: 0;
+    font-size: 1.1rem;
+}
+.st-key-radio_rooms_layout:not([data-radio-collapsed]) [data-testid="stLayoutWrapper"]:has(> .st-key-radio_restore),
+.st-key-radio_rooms_layout[data-radio-collapsed] [data-testid="stColumn"]:has(.st-key-radio_main_panel) {
+    display: none;
 }
 .radio-listeners {
     display: grid;
@@ -3724,16 +3764,20 @@ def render_room_main():
 
 
 if RADIO_CHANNELS:
+    radio_mark = Path(__file__).with_name("radio_player") / "radio-mark.png"
+    mark_url = f"data:image/png;base64,{b64encode(radio_mark.read_bytes()).decode('ascii')}"
     with st.container(key="radio_rooms_layout"):
         rooms_column, radio_column = st.columns(2, gap="medium")
         with rooms_column:
+            with st.container(key="radio_restore", width="content"):
+                render_radio_panel_toggle(mark_url)
             render_room_main()
         with radio_column, st.container(key="radio_main_panel", border=True):
             with st.container(key="radio_brand", gap=None, horizontal_alignment="center"):
-                radio_mark = Path(__file__).with_name("radio_player") / "radio-mark.png"
-                mark_data = b64encode(radio_mark.read_bytes()).decode("ascii")
+                with st.container(key="radio_minimize", width="content"):
+                    render_radio_panel_toggle()
                 st.html(
-                    f'<img src="data:image/png;base64,{mark_data}" alt="" width="72" height="36" '
+                    f'<img src="{mark_url}" alt="" width="72" height="36" '
                     'style="display:block;max-width:100%;height:auto;margin-inline:auto">'
                 )
                 st.subheader("StudyRoom Radio", anchor=False, text_alignment="center")
