@@ -1975,7 +1975,7 @@ def fetch_status_summary_counts():
             """
             SELECT
                 session_id, activity, detail, avatar, avatar_color,
-                participation_type, joined_at
+                difficulty, participation_type, joined_at
             FROM participants
             ORDER BY activity, joined_at
             """
@@ -1989,6 +1989,7 @@ def fetch_status_summary_counts():
             "detail": row["detail"],
             "avatar": normalize_avatar(row["avatar"]),
             "avatar_color": normalize_avatar_color(row["avatar_color"]),
+            "difficulty": normalize_difficulty(row["difficulty"]),
             "participation_type": row["participation_type"] or "regular",
             "joined_at": row["joined_at"],
         }
