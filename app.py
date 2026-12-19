@@ -1205,18 +1205,18 @@ header[data-testid="stHeader"] {
     position: relative;
 }
 .st-key-classroom_comment_toggle button {
-    border-color: #b9cbb4;
-    background: #e8f0e4;
-    color: #304c36;
+    border-color: #d5b38d;
+    background: #f7e8d7;
+    color: #62442d;
 }
 .st-key-classroom_comment_toggle button:hover,
 .st-key-classroom_comment_toggle button:active {
-    border-color: #9eb599;
-    background: #dce9d8;
-    color: #263f2c;
+    border-color: #c29b70;
+    background: #f1ddc4;
+    color: #533721;
 }
 .st-key-classroom_comment_toggle button:focus-visible {
-    outline: 2px solid #5a795b;
+    outline: 2px solid #996d45;
     outline-offset: 2px;
 }
 .st-key-classroom_comment_tools > [data-testid="stLayoutWrapper"]:has(> .st-key-classroom_comment_popup) {
@@ -2436,6 +2436,16 @@ def sync_session_id_to_url():
         st.query_params["sid"] = st.session_state.session_id
 
 
+def clear_room_link_params():
+    room_link_keys = {"course", "lesson", "takeover"}
+    if room_link_keys.intersection(st.query_params):
+        st.query_params.from_dict({
+            key: st.query_params.get_all(key)
+            for key in st.query_params
+            if key not in room_link_keys
+        })
+
+
 def lesson_to_detail(value) -> str | None:
     cleaned = value.strip()
     if cleaned.isdigit():
@@ -3476,6 +3486,10 @@ with st.sidebar:
                 st.session_state.participation_type = "regular"
                 st.session_state.expires_at = None
                 st.session_state.classroom_comment_open = False
+                st.session_state.detail = "その他"
+                st.session_state.room_lesson_picker = None
+                st.session_state.quick_join_registered_key = None
+                clear_room_link_params()
                 st.rerun()
     else:
         render_sidebar_notice()
@@ -3533,7 +3547,7 @@ with st.sidebar:
             )
             avatar_color = AVATAR_COLOR_OPTIONS[avatar_color_label]
             mood = st.selectbox(
-                "ひとこと状態",
+                "学習状態",
                 MOOD_OPTIONS,
                 index=MOOD_OPTIONS.index(st.session_state.mood)
                 if st.session_state.mood in MOOD_OPTIONS else 0,
