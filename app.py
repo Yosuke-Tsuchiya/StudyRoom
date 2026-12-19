@@ -3197,7 +3197,7 @@ def render_sidebar_notice():
 
 
 def move_to_study_room(activity, detail):
-    if not st.session_state.joined:
+    if not st.session_state.joined or activity not in ACTIVITY_OPTIONS or detail not in DETAIL_OPTIONS:
         return
 
     upsert_presence(
@@ -3222,20 +3222,26 @@ def toggle_room_lesson_picker(activity):
 
 
 def render_room_lessons(activity):
-    is_current = activity == st.session_state.activity
-    st.caption(
-        f"現在の授業回は {st.session_state.detail} です。"
-        if is_current else f"{activity}の授業回を選んでください。"
-    )
+    st.caption(f"現在の授業回は {st.session_state.detail} です。")
     with st.container(horizontal=True, gap="small"):
         for detail in DETAIL_OPTIONS:
             st.button(
                 detail,
                 key=f"room_lesson_{activity}_{detail}",
-                disabled=is_current and detail == st.session_state.detail,
+                disabled=detail == st.session_state.detail,
                 on_click=move_to_study_room,
                 args=(activity, detail),
             )
+
+
+def render_room_move_button(activity):
+    st.button(
+        activity,
+        key=f"move_to_{activity}",
+        help=f"{activity}に移動します。",
+        on_click=move_to_study_room,
+        args=(activity, "その他"),
+    )
 
 
 with st.sidebar:
@@ -3612,47 +3618,22 @@ def live_area():
                     render_room_lessons(activity)
                 st.markdown(f'<div class="room-members">{members_html}</div>', unsafe_allow_html=True)
         else:
-            expander_label = f"📘 {activity}　{room_count_text}　{recent_24h_text} / {recent_7d_text}"
-            with st.expander(expander_label, expanded=False):
-                if st.session_state.joined:
-                    if activity in ROOMS_WITHOUT_LESSONS:
-                        st.button(
-                            "この部屋に移動",
-                            key=f"move_to_{activity}",
-                            on_click=move_to_study_room,
-                            args=(activity, "その他"),
-                        )
-                    else:
-                        render_room_lessons(activity)
-                st.markdown(
-                    f'<div class="room-desk-area"><div class="room-members">{members_html}</div></div>',
-                    unsafe_allow_html=True,
-                )
+            desk_html = f'<div class="room-desk-area"><div class="room-members">{members_html}</div></div>'
+            room_stats = f"{room_count_text}　{recent_24h_text} / {recent_7d_text}"
+            if st.session_state.joined and activity in ACTIVITY_OPTIONS:
+                with st.container(border=True):
+                    render_room_move_button(activity)
+                    with st.expander(room_stats):
+                        st.markdown(desk_html, unsafe_allow_html=True)
+            else:
+                with st.expander(f"📘 {activity}　{room_stats}"):
+                    st.markdown(desk_html, unsafe_allow_html=True)
 
     if empty_rooms and st.session_state.joined:
-        selected = st.session_state.get("room_lesson_picker")
-        selecting_empty_room = any(activity == selected for activity, _ in empty_rooms)
-        with st.expander("空き部屋一覧", expanded=selecting_empty_room):
-            if selecting_empty_room:
-                render_room_lessons(selected)
-                st.divider()
+        with st.expander("空き部屋一覧"):
             with st.container(horizontal=True):
                 for activity, _ in empty_rooms:
-                    if activity in ROOMS_WITHOUT_LESSONS:
-                        st.button(
-                            activity,
-                            key=f"move_to_{activity}",
-                            help=f"{activity}に移動します。",
-                            on_click=move_to_study_room,
-                            args=(activity, "その他"),
-                        )
-                    else:
-                        st.button(
-                            activity,
-                            key=f"choose_room_{activity}",
-                            on_click=toggle_room_lesson_picker,
-                            args=(activity,),
-                        )
+                    render_room_move_button(activity)
     elif empty_rooms:
         with st.expander("空き部屋一覧", expanded=False):
             st.markdown('<div class="empty-rooms-panel"></div>', unsafe_allow_html=True)
@@ -3689,8 +3670,8 @@ def render_room_main():
     )
     if st.session_state.joined:
         st.caption(
-            "**部屋を移動**　部屋名を開き、授業のある部屋では授業回を選びます。空いている部屋は「空き部屋一覧」から選べます。  \n"
-            "**授業回を変更**　今いる教室の黒板にある「授業回を変更」から選びます。"
+            "**部屋を移動**　部屋名を押すと移動します。空いている部屋は「空き部屋一覧」から選べます。  \n"
+            "**授業回を変更**　移動直後は「その他」です。黒板の「授業回を変更」から選べます。"
         )
     live_area()
 
