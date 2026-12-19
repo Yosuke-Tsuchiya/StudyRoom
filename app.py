@@ -876,7 +876,7 @@ header[data-testid="stHeader"] {
 }
 .room-desk-area {
     --room-desk-columns: 3;
-    --room-desk-max-width: 210px;
+    --room-desk-max-width: 180px;
     --room-column-gap: 10px;
     --room-inline-padding: 16px;
     container: room-desks / inline-size;
@@ -1039,12 +1039,12 @@ header[data-testid="stHeader"] {
     .room-desk-area { --room-desk-columns: 1; }
     .room-seat { --room-row-decoration: ""; }
 }
-@container room-desks (870px <= width < 1090px) {
+@container room-desks (750px <= width < 940px) {
     .room-members { --room-desk-columns: 4; }
     .room-members > .room-seat:not(:nth-child(4n + 1)) { --room-row-decoration: none; }
     .room-members > .room-seat:nth-child(4n + 1) { --room-row-decoration: ""; }
 }
-@container room-desks (width >= 1090px) {
+@container room-desks (width >= 940px) {
     .room-members { --room-desk-columns: 5; }
     .room-members > .room-seat:not(:nth-child(5n + 1)) { --room-row-decoration: none; }
     .room-members > .room-seat:nth-child(5n + 1) { --room-row-decoration: ""; }
