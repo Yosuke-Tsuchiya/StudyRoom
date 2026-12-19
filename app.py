@@ -876,8 +876,10 @@ header[data-testid="stHeader"] {
 }
 .room-desk-area {
     --room-desk-columns: 3;
+    --room-desk-max-width: 230px;
     --room-column-gap: 10px;
     --room-inline-padding: 16px;
+    container: room-desks / inline-size;
     isolation: isolate;
     overflow: hidden;
     padding-inline: var(--room-inline-padding);
@@ -887,7 +889,7 @@ header[data-testid="stHeader"] {
     border-top-color: transparent;
 }
 .room-seat {
-    --room-row-width: calc(100% * var(--room-desk-columns) + (var(--room-desk-columns) - 1) * var(--room-column-gap) + 2 * var(--room-inline-padding));
+    --room-row-width: calc(100cqw + 2 * var(--room-inline-padding));
     position: relative;
     display: flex;
     min-width: 0;
@@ -1007,7 +1009,8 @@ header[data-testid="stHeader"] {
 }
 .room-members {
     display:grid;
-    grid-template-columns: repeat(var(--room-desk-columns), minmax(0, 1fr));
+    grid-template-columns: repeat(var(--room-desk-columns), minmax(0, var(--room-desk-max-width)));
+    justify-content: start;
     column-gap: var(--room-column-gap);
     margin: 0;
 }
@@ -1035,6 +1038,32 @@ header[data-testid="stHeader"] {
 @media (max-width: 380px) {
     .room-desk-area { --room-desk-columns: 1; }
     .room-seat { --room-row-decoration: ""; }
+}
+@container room-desks (950px <= width < 1190px) {
+    .room-members { --room-desk-columns: 4; }
+    .room-members > .room-seat:not(:nth-child(4n + 1)) { --room-row-decoration: none; }
+    .room-members > .room-seat:nth-child(4n + 1) { --room-row-decoration: ""; }
+}
+@container room-desks (width >= 1190px) {
+    .room-members { --room-desk-columns: 5; }
+    .room-members > .room-seat:not(:nth-child(5n + 1)) { --room-row-decoration: none; }
+    .room-members > .room-seat:nth-child(5n + 1) { --room-row-decoration: ""; }
+}
+@supports (opacity: calc(1px / 1px)) and (opacity: mod(1, 2)) and (opacity: round(down, 1, 1)) {
+    .room-members {
+        /* Fit up to three smaller desks first. Additional columns need a full-width desk. */
+        --room-width-with-gap: calc(100cqw + var(--room-column-gap));
+        --room-compact-slot: calc(150px + var(--room-column-gap));
+        --room-full-slot: calc(var(--room-desk-max-width) + var(--room-column-gap));
+        --room-compact-columns: clamp(1, round(down, calc(var(--room-width-with-gap) / var(--room-compact-slot)), 1), 3);
+        --room-full-columns: round(down, calc(var(--room-width-with-gap) / var(--room-full-slot)), 1);
+        --room-desk-columns: max(var(--room-compact-columns), var(--room-full-columns));
+    }
+    .room-seat::before,
+    .room-seat::after {
+        content: "";
+        opacity: calc(1 - min(1, mod(var(--room-seat-index), var(--room-desk-columns))));
+    }
 }
 .st-key-radio_rooms_layout .room-heading h3,
 [data-testid="stMain"] details:has(.room-desk-area) > summary strong {
@@ -3547,7 +3576,7 @@ def live_area():
         tags.append(f'<span class="room-tag recent">{safe_text(recent_7d_text)}</span>')
         counts_html = "".join(tags)
         member_cards = []
-        for p in room_members:
+        for seat_index, p in enumerate(room_members):
             mine = p["session_id"] == st.session_state.session_id
             label = safe_text(p["nickname"])
             avatar_text = safe_text(normalize_avatar(p["avatar"]))
@@ -3586,7 +3615,7 @@ def live_area():
             if is_indirect_presence:
                 card_class += " quick-checkin-card"
             member_cards.append(
-                '<div class="room-seat">'
+                f'<div class="room-seat" style="--room-seat-index: {seat_index}">'
                 f'<div class="{card_class}">'
                 '<div class="seat-note">'
                 '<div class="card-top">'
