@@ -791,11 +791,7 @@ header[data-testid="stHeader"] {
     opacity: .8;
 }
 .current-room-desk-area {
-    position: relative;
     isolation: isolate;
-    overflow: hidden;
-    padding: 9px 16px 26px;
-    border-top: 1px solid #c9ac80;
     background: #dec79d;
 }
 .current-room-desk-area::after {
@@ -885,6 +881,10 @@ header[data-testid="stHeader"] {
         linear-gradient(180deg, rgba(250,246,234,.92) 0 230px, rgba(213,193,161,.48) 230px 233px, rgba(235,222,201,.78) 233px),
         #f6efe1;
 }
+[data-testid="stMain"] details:has(.room-desk-area) > [data-testid="stExpanderDetails"] {
+    border-top: 0;
+    padding: 8px 0 0;
+}
 [data-testid="stMain"] details:has([class*="st-key-occupied_room_action_"]) {
     position: relative;
     anchor-scope: --occupied-room-summary;
@@ -915,17 +915,10 @@ header[data-testid="stHeader"] {
 .room-desk-area {
     position: relative;
     overflow: hidden;
-    border: 0;
-    border-radius: 0;
-    padding: 18px 16px 6px 16px;
-    margin: 0 0 14px 0;
-    background: transparent;
-    box-shadow: none;
+    padding: 9px 16px 26px;
+    border-top: 1px solid #c9ac80;
 }
-.room-desk-area::before {
-    content: none;
-}
-.room-desk-area::after {
+.preview-room-desk-area::after {
     content: "";
     position: absolute;
     top: 18px;
@@ -946,12 +939,9 @@ header[data-testid="stHeader"] {
     filter: drop-shadow(0 8px 12px rgba(73,63,50,.08));
     pointer-events: none;
 }
-.room-desk-area > * {
+.preview-room-desk-area > * {
     position: relative;
     z-index: 1;
-}
-.room-desk-area .room-members {
-    margin-top: -12px;
 }
 .room-heading {
     display: grid;
@@ -1029,7 +1019,7 @@ header[data-testid="stHeader"] {
     display:grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 16px 10px;
-    margin: 18px 0 16px 0;
+    margin: 0;
 }
 .st-key-current_classroom_controls {
     padding: 0 16px 8px;
@@ -1037,9 +1027,6 @@ header[data-testid="stHeader"] {
 .st-key-current_lesson_picker {
     margin-top: .75rem;
     padding-bottom: .5rem;
-}
-.current-room-desk-area .room-members {
-    margin: 0;
 }
 @media (max-width: 1280px) {
     .room-members {grid-template-columns: repeat(4, minmax(0, 1fr));}
@@ -1092,7 +1079,7 @@ header[data-testid="stHeader"] {
 }
 @media (max-width: 380px) {
     .st-key-current_classroom_controls,
-    .current-room-desk-area {
+    .room-desk-area {
         padding-inline: 10px;
     }
     .st-key-radio_rooms_layout .st-key-current_board {
@@ -3665,15 +3652,15 @@ def live_area():
                     if activity not in ROOMS_WITHOUT_LESSONS and st.session_state.get("room_lesson_picker") == activity:
                         with st.container(key="current_lesson_picker"):
                             render_room_lessons(activity)
-                st.html(f'<div class="current-room-desk-area"><div class="room-members">{members_html}</div></div>')
+                st.html(f'<div class="room-desk-area current-room-desk-area"><div class="room-members">{members_html}</div></div>')
         else:
-            desk_html = f'<div class="room-desk-area"><div class="room-members">{members_html}</div></div>'
+            desk_html = f'<div class="room-desk-area preview-room-desk-area"><div class="room-members">{members_html}</div></div>'
             room_stats = f"{room_count_text}　{recent_24h_text} / {recent_7d_text}"
             with st.expander(f"**📘 {activity}**\n{room_stats}"):
                 if st.session_state.joined and activity in ACTIVITY_OPTIONS:
                     with st.container(key=f"occupied_room_action_{ACTIVITY_OPTIONS.index(activity)}", width="content"):
                         render_room_move_button(activity, "この部屋に移動")
-                st.markdown(desk_html, unsafe_allow_html=True)
+                st.html(desk_html)
 
     if empty_rooms:
         with st.expander("空き部屋一覧", expanded=st.session_state.joined):
