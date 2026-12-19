@@ -876,7 +876,7 @@ header[data-testid="stHeader"] {
 }
 .room-desk-area {
     --room-desk-columns: 3;
-    --room-desk-max-width: 230px;
+    --room-desk-max-width: 210px;
     --room-column-gap: 10px;
     --room-inline-padding: 16px;
     container: room-desks / inline-size;
@@ -1039,12 +1039,12 @@ header[data-testid="stHeader"] {
     .room-desk-area { --room-desk-columns: 1; }
     .room-seat { --room-row-decoration: ""; }
 }
-@container room-desks (950px <= width < 1190px) {
+@container room-desks (870px <= width < 1090px) {
     .room-members { --room-desk-columns: 4; }
     .room-members > .room-seat:not(:nth-child(4n + 1)) { --room-row-decoration: none; }
     .room-members > .room-seat:nth-child(4n + 1) { --room-row-decoration: ""; }
 }
-@container room-desks (width >= 1190px) {
+@container room-desks (width >= 1090px) {
     .room-members { --room-desk-columns: 5; }
     .room-members > .room-seat:not(:nth-child(5n + 1)) { --room-row-decoration: none; }
     .room-members > .room-seat:nth-child(5n + 1) { --room-row-decoration: ""; }
@@ -1052,7 +1052,8 @@ header[data-testid="stHeader"] {
 @supports (opacity: calc(1px / 1px)) and (opacity: mod(1, 2)) and (opacity: round(down, 1, 1)) {
     .room-members {
         /* Fit up to three smaller desks first. Additional columns need a full-width desk. */
-        --room-width-with-gap: calc(100cqw + var(--room-column-gap));
+        /* Allow for container-unit rounding when a desk fits exactly. */
+        --room-width-with-gap: calc(100cqw + var(--room-column-gap) + .001px);
         --room-compact-slot: calc(150px + var(--room-column-gap));
         --room-full-slot: calc(var(--room-desk-max-width) + var(--room-column-gap));
         --room-compact-columns: clamp(1, round(down, calc(var(--room-width-with-gap) / var(--room-compact-slot)), 1), 3);
