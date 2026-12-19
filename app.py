@@ -817,25 +817,6 @@ header[data-testid="stHeader"] {
     position: relative;
     z-index: 1;
 }
-.empty-room {
-    border: 1px solid rgba(152,162,179,.18);
-    border-radius: 8px;
-    padding: 7px 9px;
-    margin-bottom: 8px;
-    background: rgba(152,162,179,.045);
-    color: #667085;
-}
-.empty-room-title {
-    margin: 0;
-    font-size: .8rem;
-    line-height: 1.25;
-    font-weight: 500;
-}
-.empty-room-count {
-    opacity: .58;
-    font-size: .68rem;
-    margin-top: 3px;
-}
 .activity-room-header {
     border: 1px solid rgba(128,128,128,.22);
     border-radius: 12px;
@@ -866,25 +847,38 @@ header[data-testid="stHeader"] {
         linear-gradient(90deg, #a8733d 0 16px, #e7c793 16px 18px, #f7e7ca 18px),
         #f7e7ca;
 }
-[data-testid="stMain"] [data-testid="stExpander"] details:has(.empty-rooms-panel) {
+[data-testid="stMain"] [data-testid="stExpander"] details:has(.st-key-empty_room_list) {
     border: 1px solid rgba(152,162,179,.24);
     border-radius: 12px;
     background: linear-gradient(180deg, rgba(248,250,252,.86), rgba(238,242,247,.88));
     box-shadow: 0 6px 14px rgba(52,64,84,.08);
 }
-[data-testid="stMain"] [data-testid="stExpander"] details:has(.empty-rooms-panel) summary {
+[data-testid="stMain"] [data-testid="stExpander"] details:has(.st-key-empty_room_list) summary {
     min-height: 42px;
     border-left: 8px solid rgba(102,112,133,.38);
     background: rgba(248,250,252,.94);
     color: #475467;
     font-weight: 650;
 }
-[data-testid="stMain"] [data-testid="stExpander"] details:has(.empty-rooms-panel) summary:hover {
+[data-testid="stMain"] [data-testid="stExpander"] details:has(.st-key-empty_room_list) summary:hover {
     background: rgba(242,244,247,.96);
 }
-.empty-rooms-panel {
-    height: 0;
-    overflow: hidden;
+.st-key-empty_room_list button[kind] {
+    border-color: #cbd5e1;
+    border-radius: 8px;
+    background: #f8fafc;
+    color: #475467;
+}
+.st-key-empty_room_list button p {
+    color: #475467;
+    font-size: .85rem;
+}
+.st-key-empty_room_list button:disabled {
+    opacity: 1;
+}
+.st-key-empty_room_list button:enabled:hover {
+    border-color: #94a3b8;
+    background: #e9eff6;
 }
 [data-testid="stMain"] [data-testid="stExpander"] details:has(.room-desk-area) {
     background:
@@ -3286,11 +3280,12 @@ def render_room_lessons(activity):
             )
 
 
-def render_room_move_button(activity, label=None):
+def render_room_move_button(activity, label, *, disabled=False):
     st.button(
-        label or activity,
+        label,
         key=f"move_to_{activity}",
-        help=f"{activity}に移動します。",
+        help="入室後に部屋を移動できます。" if disabled else f"{activity}に移動します。",
+        disabled=disabled,
         on_click=move_to_study_room,
         args=(activity, "その他"),
     )
@@ -3680,26 +3675,14 @@ def live_area():
                         render_room_move_button(activity, "この部屋に移動")
                 st.markdown(desk_html, unsafe_allow_html=True)
 
-    if empty_rooms and st.session_state.joined:
-        with st.expander("空き部屋一覧", expanded=True):
-            with st.container(horizontal=True):
+    if empty_rooms:
+        with st.expander("空き部屋一覧", expanded=st.session_state.joined):
+            with st.container(key="empty_room_list", horizontal=True):
                 for activity, _ in empty_rooms:
-                    render_room_move_button(activity)
-    elif empty_rooms:
-        with st.expander("空き部屋一覧", expanded=False):
-            st.markdown('<div class="empty-rooms-panel"></div>', unsafe_allow_html=True)
-            cols = st.columns(3)
-            for i, (activity, _) in enumerate(empty_rooms):
-                activity_text = safe_text(activity)
-                with cols[i % 3]:
-                    st.markdown(
-                        (
-                            '<section class="empty-room">'
-                            f'<div class="empty-room-title">📘 {activity_text}</div>'
-                            '<div class="empty-room-count">空き部屋</div>'
-                            '</section>'
-                        ),
-                        unsafe_allow_html=True,
+                    render_room_move_button(
+                        activity,
+                        f"📘 {activity}",
+                        disabled=not st.session_state.joined,
                     )
 
     if st.session_state.pop("room_selection_changed", False):
