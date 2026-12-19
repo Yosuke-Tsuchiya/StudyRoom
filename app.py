@@ -2035,6 +2035,55 @@ def status_worker_base_url() -> str:
     return webhook_url.rstrip("/")
 
 
+@st.cache_resource
+def radio_badge_sync_state():
+    return {
+        "lock": threading.Lock(),
+        "published": {},
+        "in_flight": False,
+        "next_attempt": 0.0,
+        "refresh_at": 0.0,
+    }
+
+
+def sync_room_radio_badges(channels):
+    base_url = status_worker_base_url()
+    token = get_config_value("STATUS_IMAGE_WEBHOOK_TOKEN")
+    if not base_url or not token:
+        return
+
+    state = radio_badge_sync_state()
+    with state["lock"]:
+        now = time.monotonic()
+        if state["in_flight"] or now < state["next_attempt"]:
+            return
+        if channels == state["published"] and (not channels or now < state["refresh_at"]):
+            return
+        state["in_flight"] = True
+        state["next_attempt"] = now + 10
+
+    def publish():
+        try:
+            ok, error = post_json_webhook(
+                {"channels": channels},
+                webhook_url=f"{base_url}/sync/radio",
+                token=token,
+            )
+            if ok:
+                with state["lock"]:
+                    state["published"] = channels
+                    state["refresh_at"] = time.monotonic() + 180
+            else:
+                print(f"[status-sync:radio] failed: {error}")
+                with state["lock"]:
+                    state["next_attempt"] = time.monotonic() + 30
+        finally:
+            with state["lock"]:
+                state["in_flight"] = False
+
+    threading.Thread(target=publish, daemon=True).start()
+
+
 def fetch_unchecked_participants_from_worker(base_url: str):
     if not base_url:
         return None
@@ -3699,6 +3748,7 @@ def live_area():
     if RADIO_CHANNELS:
         with get_conn() as conn:
             radio_playback = active_listeners(conn, audible_only=False)
+        sync_room_radio_badges(radio_playback)
     unique_activities = len({p["activity"] for p in participants})
 
     with sidebar_status.container():
