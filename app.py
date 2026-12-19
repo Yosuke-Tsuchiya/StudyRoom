@@ -1204,6 +1204,21 @@ header[data-testid="stHeader"] {
 .st-key-classroom_comment_tools {
     position: relative;
 }
+.st-key-classroom_comment_toggle button {
+    border-color: #b9cbb4;
+    background: #e8f0e4;
+    color: #304c36;
+}
+.st-key-classroom_comment_toggle button:hover,
+.st-key-classroom_comment_toggle button:active {
+    border-color: #9eb599;
+    background: #dce9d8;
+    color: #263f2c;
+}
+.st-key-classroom_comment_toggle button:focus-visible {
+    outline: 2px solid #5a795b;
+    outline-offset: 2px;
+}
 .st-key-classroom_comment_tools > [data-testid="stLayoutWrapper"]:has(> .st-key-classroom_comment_popup) {
     position: absolute;
     inset: calc(100% + .25rem) auto auto 0;
