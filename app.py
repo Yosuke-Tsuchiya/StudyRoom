@@ -791,23 +791,9 @@ header[data-testid="stHeader"] {
     opacity: .8;
 }
 .current-room-desk-area {
-    isolation: isolate;
-    background: #dec79d;
-}
-.current-room-desk-area::after {
-    content: "";
-    position: absolute;
-    left: -8%;
-    right: -8%;
-    bottom: -28px;
-    height: 42%;
-    background:
-        repeating-linear-gradient(90deg, rgba(128,88,45,.12) 0 2px, transparent 2px 72px),
-        linear-gradient(180deg, rgba(205,157,96,.16), rgba(151,93,43,.22));
-    transform: perspective(620px) rotateX(58deg);
-    transform-origin: bottom;
-    pointer-events: none;
-    z-index: -1;
+    --room-wall: #dec79d;
+    --room-floor-light: #e3cba1;
+    --room-floor-dark: #cba674;
 }
 .st-key-current_classroom > * {
     position: relative;
@@ -877,9 +863,7 @@ header[data-testid="stHeader"] {
     background: #e9eff6;
 }
 [data-testid="stMain"] [data-testid="stExpander"] details:has(.room-desk-area) {
-    background:
-        linear-gradient(180deg, rgba(250,246,234,.92) 0 230px, rgba(213,193,161,.48) 230px 233px, rgba(235,222,201,.78) 233px),
-        #f6efe1;
+    background: #f6efe1;
 }
 [data-testid="stMain"] details:has(.room-desk-area) > summary {
     padding-block-end: .75rem;
@@ -917,17 +901,47 @@ header[data-testid="stHeader"] {
     font-size: .8rem;
 }
 .room-desk-area {
-    position: relative;
+    --room-desk-columns: 3;
+    --room-column-gap: 10px;
+    --room-inline-padding: 16px;
+    isolation: isolate;
     overflow: hidden;
-    padding: 9px 16px 26px;
+    padding-inline: var(--room-inline-padding);
     border-top: 1px solid #c9ac80;
 }
-.preview-room-desk-area::after {
-    content: "";
+.room-seat {
+    --room-row-width: calc(100% * var(--room-desk-columns) + (var(--room-desk-columns) - 1) * var(--room-column-gap) + 2 * var(--room-inline-padding));
+    position: relative;
+    display: flex;
+    min-width: 0;
+    padding: 9px 0 26px;
+}
+.room-seat > .room-card {
+    width: 100%;
+    min-width: 0;
+}
+.room-seat::before,
+.preview-room-desk-area .room-seat::after {
+    content: var(--room-row-decoration, none);
     position: absolute;
+    pointer-events: none;
+    z-index: -1;
+}
+/* The first seat paints the full row, including empty spaces in the last row. */
+.room-seat::before {
+    inset-block: 0;
+    inset-inline-start: calc(-1 * var(--room-inline-padding));
+    width: var(--room-row-width);
+    background:
+        repeating-linear-gradient(90deg, rgba(116,78,39,.16) 0 1px, transparent 1px 72px) left bottom / 100% 44px no-repeat,
+        linear-gradient(180deg, var(--room-floor-light, #e8d6b8), var(--room-floor-dark, #d2b58a)) left bottom / 100% 44px no-repeat,
+        var(--room-wall, #faf4e6);
+    box-shadow: inset 0 -1px 0 rgba(120,76,38,.20);
+}
+.preview-room-desk-area .room-seat::after {
     top: 18px;
-    left: 18px;
-    right: 18px;
+    inset-inline-start: calc(18px - var(--room-inline-padding));
+    width: calc(var(--room-row-width) - 36px);
     height: 112px;
     background:
         linear-gradient(90deg, transparent 0 4px, rgba(199,207,216,.92) 4px 124px, transparent 124px),
@@ -941,11 +955,6 @@ header[data-testid="stHeader"] {
     background-size: 158px 6px, 158px 8px, 158px 112px, 158px 4px, 158px 112px, 158px 112px, 158px 112px;
     background-position: 0 0, 0 104px, 0 0, 0 51px, 0 0, 0 0, 0 0;
     filter: drop-shadow(0 8px 12px rgba(73,63,50,.08));
-    pointer-events: none;
-}
-.preview-room-desk-area > * {
-    position: relative;
-    z-index: 1;
 }
 .room-heading {
     display: grid;
@@ -1021,8 +1030,8 @@ header[data-testid="stHeader"] {
 }
 .room-members {
     display:grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 16px 10px;
+    grid-template-columns: repeat(var(--room-desk-columns), minmax(0, 1fr));
+    column-gap: var(--room-column-gap);
     margin: 0;
 }
 .st-key-current_classroom_controls {
@@ -1032,14 +1041,14 @@ header[data-testid="stHeader"] {
     margin-top: .75rem;
     padding-bottom: .5rem;
 }
-@media (max-width: 1280px) {
-    .room-members {grid-template-columns: repeat(4, minmax(0, 1fr));}
+@media (width > 760px) {
+    .room-seat:nth-child(3n + 1) { --room-row-decoration: ""; }
 }
-@media (max-width: 980px) {
-    .room-members {grid-template-columns: repeat(3, minmax(0, 1fr));}
+@media (380px < width <= 760px) {
+    .room-desk-area { --room-desk-columns: 2; }
+    .room-seat:nth-child(2n + 1) { --room-row-decoration: ""; }
 }
 @media (max-width: 760px) {
-    .room-members {grid-template-columns: repeat(2, minmax(0, 1fr));}
     .room-heading h3 {
         font-size: 1rem;
         line-height: 1.35;
@@ -1047,7 +1056,8 @@ header[data-testid="stHeader"] {
     }
 }
 @media (max-width: 380px) {
-    .room-members {grid-template-columns: 1fr;}
+    .room-desk-area { --room-desk-columns: 1; }
+    .room-seat { --room-row-decoration: ""; }
 }
 .st-key-radio_rooms_layout .room-heading h3,
 [data-testid="stMain"] details:has(.room-desk-area) > summary strong {
@@ -1082,9 +1092,11 @@ header[data-testid="stHeader"] {
     }
 }
 @media (max-width: 380px) {
-    .st-key-current_classroom_controls,
-    .room-desk-area {
+    .st-key-current_classroom_controls {
         padding-inline: 10px;
+    }
+    .room-desk-area {
+        --room-inline-padding: 10px;
     }
     .st-key-radio_rooms_layout .st-key-current_board {
         padding-inline: 8px;
@@ -1149,9 +1161,6 @@ header[data-testid="stHeader"] {
     .st-key-radio_rooms_layout [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:has(.st-key-radio_main_panel) {
         flex: 0 0 clamp(15rem, 24vw, 21rem);
         min-width: 0;
-    }
-    .st-key-radio_rooms_layout .room-members {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
     }
     .st-key-radio_rooms_layout [data-testid="stLayoutWrapper"]:has(> .st-key-radio_main_panel) {
         position: sticky;
@@ -3600,6 +3609,7 @@ def live_area():
             if is_indirect_presence:
                 card_class += " quick-checkin-card"
             member_cards.append(
+                '<div class="room-seat">'
                 f'<div class="{card_class}">'
                 '<div class="seat-note">'
                 '<div class="card-top">'
@@ -3629,6 +3639,7 @@ def live_area():
                 '<div class="desk-info-row">'
                 f'<span class="desk-info-icon">{time_icon}</span>'
                 f'<span class="desk-info-text">{time_text}</span>'
+                '</div>'
                 '</div>'
                 '</div>'
                 '</div>'
