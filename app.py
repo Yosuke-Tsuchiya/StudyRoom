@@ -766,38 +766,8 @@ header[data-testid="stHeader"] {
     border-color: rgba(240,68,56,.28);
 }
 .st-key-current_classroom {
-    position: relative;
-    overflow: hidden;
-    border: 1px solid rgba(181,118,32,.44);
-    border-radius: 16px;
     padding-top: 14px;
     margin: 18px 0 18px 0;
-    background: #faf4e6;
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.74), 0 14px 30px rgba(120,76,38,.13);
-}
-.st-key-current_classroom::before {
-    content: "";
-    position: absolute;
-    top: 18px;
-    right: 18px;
-    width: min(28%, 190px);
-    height: 56px;
-    border: 5px solid rgba(255,255,255,.88);
-    border-radius: 8px;
-    background:
-        linear-gradient(90deg, transparent calc(50% - 2px), rgba(255,255,255,.90) calc(50% - 2px) calc(50% + 2px), transparent calc(50% + 2px)),
-        linear-gradient(180deg, #c7e8ff 0 48%, #8dc7ef 48% 52%, #d8f0ff 52%);
-    box-shadow: 0 4px 10px rgba(91,116,137,.18);
-    opacity: .8;
-}
-.current-room-desk-area {
-    --room-wall: #dec79d;
-    --room-floor-light: #e3cba1;
-    --room-floor-dark: #cba674;
-}
-.st-key-current_classroom > * {
-    position: relative;
-    z-index: 1;
 }
 .activity-room-header {
     border: 1px solid rgba(128,128,128,.22);
@@ -862,8 +832,12 @@ header[data-testid="stHeader"] {
     border-color: #94a3b8;
     background: #e9eff6;
 }
-[data-testid="stMain"] [data-testid="stExpander"] details:has(.room-desk-area) {
+[data-testid="stMain"] :is(.st-key-current_classroom, details:has(.room-desk-area)) {
+    border: 1px solid rgba(115,88,55,.28);
+    border-radius: 14px;
+    overflow: hidden;
     background: #f6efe1;
+    box-shadow: 0 8px 18px rgba(82,61,38,.10);
 }
 [data-testid="stMain"] details:has(.room-desk-area) > summary {
     padding-block-end: .75rem;
@@ -921,7 +895,7 @@ header[data-testid="stHeader"] {
     min-width: 0;
 }
 .room-seat::before,
-.preview-room-desk-area .room-seat::after {
+.room-seat::after {
     content: var(--room-row-decoration, none);
     position: absolute;
     pointer-events: none;
@@ -934,11 +908,11 @@ header[data-testid="stHeader"] {
     width: var(--room-row-width);
     background:
         repeating-linear-gradient(90deg, rgba(116,78,39,.16) 0 1px, transparent 1px 72px) left bottom / 100% 44px no-repeat,
-        linear-gradient(180deg, var(--room-floor-light, #e8d6b8), var(--room-floor-dark, #d2b58a)) left bottom / 100% 44px no-repeat,
-        var(--room-wall, #faf4e6);
+        linear-gradient(180deg, #e8d6b8, #d2b58a) left bottom / 100% 44px no-repeat,
+        #faf4e6;
     box-shadow: inset 0 -1px 0 rgba(120,76,38,.20);
 }
-.preview-room-desk-area .room-seat::after {
+.room-seat::after {
     top: 18px;
     inset-inline-start: calc(18px - var(--room-inline-padding));
     width: calc(var(--room-row-width) - 36px);
@@ -3646,6 +3620,7 @@ def live_area():
             )
 
         members_html = "".join(member_cards)
+        desk_html = f'<div class="room-desk-area"><div class="room-members">{members_html}</div></div>'
         if is_my_room:
             with st.container(key="current_classroom", gap=None):
                 with st.container(key="current_classroom_controls", gap=None):
@@ -3667,9 +3642,8 @@ def live_area():
                     if activity not in ROOMS_WITHOUT_LESSONS and st.session_state.get("room_lesson_picker") == activity:
                         with st.container(key="current_lesson_picker"):
                             render_room_lessons(activity)
-                st.html(f'<div class="room-desk-area current-room-desk-area"><div class="room-members">{members_html}</div></div>')
+                st.html(desk_html)
         else:
-            desk_html = f'<div class="room-desk-area preview-room-desk-area"><div class="room-members">{members_html}</div></div>'
             room_stats = f"{room_count_text}　{recent_24h_text} / {recent_7d_text}"
             with st.expander(f"**📘 {activity}**\n{room_stats}"):
                 if st.session_state.joined and activity in ACTIVITY_OPTIONS:
