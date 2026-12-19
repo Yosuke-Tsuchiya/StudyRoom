@@ -1162,22 +1162,41 @@ header[data-testid="stHeader"] {
     padding: 0;
     font-size: 1.1rem;
 }
+.st-key-radio_restore .radio-panel-toggle {
+    min-height: 2.5rem;
+    padding: .35rem .75rem;
+    border-color: #bd915a;
+    background: #efd0a3;
+    color: #50341f;
+    font-size: .98rem;
+    font-weight: 700;
+    box-shadow: 0 2px 5px rgba(96, 60, 31, .14);
+}
+.st-key-radio_restore .radio-panel-toggle:hover {
+    background: #e8bc81;
+}
+.st-key-radio_restore .radio-panel-toggle img {
+    width: 48px;
+    height: auto;
+}
 .st-key-radio_rooms_layout:not([data-radio-collapsed]) [data-testid="stLayoutWrapper"]:has(> .st-key-radio_restore),
 .st-key-radio_rooms_layout[data-radio-collapsed] [data-testid="stColumn"]:has(.st-key-radio_main_panel) {
     display: none;
 }
 @media (max-width: 400px) {
+    .st-key-radio_rooms_layout[data-radio-collapsed] .st-key-classroom_title_row {
+        gap: .25rem;
+    }
     .st-key-radio_rooms_layout[data-radio-collapsed] .st-key-classroom_title_row h3 {
         font-size: 1.05rem;
     }
     .st-key-radio_restore .radio-panel-toggle {
         gap: .3rem;
-        padding-inline: .4rem;
-        font-size: .78rem;
+        padding-inline: .45rem;
+        font-size: .82rem;
     }
     .st-key-radio_restore .radio-panel-toggle img {
-        width: 28px;
-        height: auto;
+        width: 32px;
     }
 }
 .radio-listeners {
