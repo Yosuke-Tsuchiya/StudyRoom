@@ -4,10 +4,12 @@ export default function ({ parentElement, data }) {
   if (!layout) return;
 
   const restoring = Boolean(data.markUrl);
+  const label = restoring ? "StudyRoom Radioを開く" : "StudyRoom Radioを最小化";
   button.dataset.radioToggle = restoring ? "restore" : "minimize";
-  button.setAttribute("aria-label", restoring ? "StudyRoom Radioを開く" : "StudyRoom Radioを最小化");
-  button.title = button.getAttribute("aria-label");
-  button.textContent = restoring ? "StudyRoom Radio" : "−";
+  button.setAttribute("aria-label", label);
+  button.title = label;
+  button.textContent = "−";
+  let observer;
 
   if (restoring) {
     const logo = document.createElement("img");
@@ -15,7 +17,24 @@ export default function ({ parentElement, data }) {
     logo.alt = "";
     logo.width = 36;
     logo.height = 18;
-    button.prepend(logo);
+    const name = document.createElement("span");
+    name.textContent = "StudyRoom Radio";
+    const status = document.createElement("span");
+    status.className = "radio-panel-status";
+    button.replaceChildren(logo, name, status);
+
+    function updatePlaybackStatus() {
+      const playback = layout.dataset.radioPlayback;
+      const text = playback === "playing" ? "再生中" : playback === "muted" ? "ミュート中" : "";
+      status.hidden = !text;
+      status.textContent = text;
+      status.dataset.playback = playback ?? "";
+      button.setAttribute("aria-label", text ? `${label}（${text}）` : label);
+    }
+
+    updatePlaybackStatus();
+    observer = new MutationObserver(updatePlaybackStatus);
+    observer.observe(layout, { attributes: true, attributeFilter: ["data-radio-playback"] });
   }
 
   function updateExpanded() {
@@ -34,5 +53,8 @@ export default function ({ parentElement, data }) {
 
   updateExpanded();
   button.addEventListener("click", toggleRadio);
-  return () => button.removeEventListener("click", toggleRadio);
+  return () => {
+    observer?.disconnect();
+    button.removeEventListener("click", toggleRadio);
+  };
 }

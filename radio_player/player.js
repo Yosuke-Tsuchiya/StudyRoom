@@ -32,6 +32,11 @@ export default function ({ parentElement, data, setTriggerValue }) {
   const trackState = get("track-state");
   const trackLoop = get("track-loop");
   const playerId = crypto.randomUUID();
+  const layout = (root.getRootNode().host ?? root).closest(".st-key-radio_rooms_layout");
+  if (layout) {
+    layout.dataset.radioPlaybackOwner = playerId;
+    delete layout.dataset.radioPlayback;
+  }
   const preferenceKey = "studyroom.radio.volume";
   const mount = { send: setTriggerValue };
   mounts.set(root, mount);
@@ -58,6 +63,10 @@ export default function ({ parentElement, data, setTriggerValue }) {
   function report(playing) {
     const now = Date.now();
     const audible = playing && !audio.muted && audio.volume > 0;
+    if (layout?.dataset.radioPlaybackOwner === playerId) {
+      const playback = playing ? (audible ? "playing" : "muted") : "paused";
+      if (layout.dataset.radioPlayback !== playback) layout.dataset.radioPlayback = playback;
+    }
     if (playing === lastReported && audible === lastAudible
       && (!playing || now - lastHeartbeat < heartbeatMs)) return;
     lastReported = playing;
@@ -255,6 +264,10 @@ export default function ({ parentElement, data, setTriggerValue }) {
       audio.pause();
       audio.removeAttribute("src");
       audio.load();
+      if (layout?.dataset.radioPlaybackOwner === playerId) {
+        delete layout.dataset.radioPlaybackOwner;
+        delete layout.dataset.radioPlayback;
+      }
     }, 0);
   };
   return mount.scheduleCleanup;
