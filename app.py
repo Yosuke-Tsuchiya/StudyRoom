@@ -881,9 +881,13 @@ header[data-testid="stHeader"] {
         linear-gradient(180deg, rgba(250,246,234,.92) 0 230px, rgba(213,193,161,.48) 230px 233px, rgba(235,222,201,.78) 233px),
         #f6efe1;
 }
+[data-testid="stMain"] details:has(.room-desk-area) > summary {
+    padding-block-end: .75rem;
+    border-radius: 0;
+}
 [data-testid="stMain"] details:has(.room-desk-area) > [data-testid="stExpanderDetails"] {
     border-top: 0;
-    padding: 8px 0 0;
+    padding: 0;
 }
 [data-testid="stMain"] details:has([class*="st-key-occupied_room_action_"]) {
     position: relative;
