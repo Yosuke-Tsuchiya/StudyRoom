@@ -278,6 +278,9 @@ header[data-testid="stHeader"] {
 .st-key-join_panel [data-baseweb="select"] > div {
     background-color: #fffdf8;
 }
+.st-key-join_fields {
+    margin-inline: auto;
+}
 .st-key-join_action {
     padding-top: .25rem;
 }
@@ -881,6 +884,26 @@ header[data-testid="stHeader"] {
         linear-gradient(180deg, rgba(250,246,234,.92) 0 230px, rgba(213,193,161,.48) 230px 233px, rgba(235,222,201,.78) 233px),
         #f6efe1;
 }
+[data-testid="stMain"] details:has([class*="st-key-occupied_room_action_"]) {
+    position: relative;
+}
+[data-testid="stMain"] details[open]:has([class*="st-key-occupied_room_action_"]) > summary {
+    padding-inline-end: 9rem;
+}
+[data-testid="stMain"] details [data-testid="stLayoutWrapper"]:has(> [class*="st-key-occupied_room_action_"]) {
+    position: absolute;
+    inset-block-start: .4rem;
+    inset-inline-end: .75rem;
+    width: max-content;
+    z-index: 2;
+}
+[class*="st-key-occupied_room_action_"] button {
+    min-height: 2rem;
+    padding: .25rem .6rem;
+}
+[class*="st-key-occupied_room_action_"] button p {
+    font-size: .8rem;
+}
 .room-desk-area {
     position: relative;
     overflow: hidden;
@@ -962,7 +985,7 @@ header[data-testid="stHeader"] {
 }
 .room-heading h3 {
     margin:0;
-    padding: 0;
+    padding: 12px 0 8px;
     font-size:1.08rem;
     color: #fff8dc;
     text-shadow: 0 1px 0 rgba(0,0,0,.18);
@@ -1000,6 +1023,9 @@ header[data-testid="stHeader"] {
     gap: 16px 10px;
     margin: 18px 0 16px 0;
 }
+.st-key-current_lesson_picker {
+    margin-top: .75rem;
+}
 @media (max-width: 1280px) {
     .room-members {grid-template-columns: repeat(4, minmax(0, 1fr));}
 }
@@ -1033,6 +1059,13 @@ header[data-testid="stHeader"] {
     font-size: 1rem;
 }
 @media (max-width: 480px) {
+    .st-key-current_board:has(.st-key-current_board_action) {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 6px;
+    }
+    .st-key-current_board > [data-testid="stLayoutWrapper"]:has(.st-key-current_board_action) {
+        justify-self: end;
+    }
     .st-key-radio_rooms_layout .room-heading h3,
     .st-key-radio_rooms_layout details:has(.room-desk-area) summary strong {
         font-size: clamp(.8rem, 3.8vw, 1rem);
@@ -3089,14 +3122,14 @@ def radio_player_area():
         st.caption("入室すると学習用BGMを再生できます。")
 
 
-def render_join_form(course_error):
-    if course_error:
-        st.error(course_error)
+def render_join_form(course_request):
+    if course_request and course_request.get("error"):
+        st.error(course_request["error"])
 
-    with st.container(key="join_panel", width=740), st.form("join_room"):
+    with st.container(key="join_panel", width=620), st.form("join_room"):
         st.subheader("オンライン自習室に入室", anchor=False)
-        with st.container(key="join_fields"):
-            name_col, room_col, lesson_col = st.columns([5, 7, 3], gap="small")
+        with st.container(key="join_fields", width=536):
+            name_col, room_col = st.columns(2, gap="small")
             with name_col:
                 nickname = st.text_input(
                     "ニックネーム",
@@ -3112,14 +3145,6 @@ def render_join_form(course_error):
                     index=ACTIVITY_OPTIONS.index(st.session_state.activity)
                     if st.session_state.activity in ACTIVITY_OPTIONS else 0,
                     width=260,
-                )
-            with lesson_col:
-                detail = st.selectbox(
-                    "授業回",
-                    DETAIL_OPTIONS,
-                    index=DETAIL_OPTIONS.index(st.session_state.detail)
-                    if st.session_state.detail in DETAIL_OPTIONS else 0,
-                    width=120,
                 )
         with st.container(key="join_action", horizontal=True, horizontal_alignment="center"):
             submitted = st.form_submit_button("入室する", type="primary", width=152)
@@ -3138,6 +3163,11 @@ def render_join_form(course_error):
     comment = st.session_state.comment.strip() or DEFAULT_COMMENT
     if validate_comment(comment):
         comment = DEFAULT_COMMENT
+    detail = (
+        course_request["detail"]
+        if course_request and course_request.get("activity") == activity and activity not in ROOMS_WITHOUT_LESSONS
+        else "その他"
+    )
 
     upsert_presence(
         st.session_state.session_id,
@@ -3598,7 +3628,7 @@ def live_area():
 
         members_html = "".join(member_cards)
         if is_my_room:
-            with st.container(key="current_classroom"):
+            with st.container(key="current_classroom", gap=None):
                 with st.container(key="current_board", horizontal=True, vertical_alignment="bottom", gap="small"):
                     st.html(
                         '<div class="room-heading">'
@@ -3615,14 +3645,16 @@ def live_area():
                                 args=(activity,),
                             )
                 if activity not in ROOMS_WITHOUT_LESSONS and st.session_state.get("room_lesson_picker") == activity:
-                    render_room_lessons(activity)
-                st.markdown(f'<div class="room-members">{members_html}</div>', unsafe_allow_html=True)
+                    with st.container(key="current_lesson_picker"):
+                        render_room_lessons(activity)
+                st.html(f'<div class="room-members">{members_html}</div>')
         else:
             desk_html = f'<div class="room-desk-area"><div class="room-members">{members_html}</div></div>'
             room_stats = f"{room_count_text}　{recent_24h_text} / {recent_7d_text}"
             with st.expander(f"📘 {activity}　{room_stats}"):
                 if st.session_state.joined and activity in ACTIVITY_OPTIONS:
-                    render_room_move_button(activity, "この部屋に移動")
+                    with st.container(key=f"occupied_room_action_{ACTIVITY_OPTIONS.index(activity)}", width="content"):
+                        render_room_move_button(activity, "この部屋に移動")
                 st.markdown(desk_html, unsafe_allow_html=True)
 
     if empty_rooms and st.session_state.joined:
@@ -3655,7 +3687,7 @@ def render_room_main():
     if not st.session_state.joined:
         if st.session_state.last_study_summary:
             render_study_summary(st.session_state.last_study_summary)
-        render_join_form(course_lesson_error)
+        render_join_form(course_lesson_request)
     st.subheader(
         "学習中の部屋",
         anchor=False,
