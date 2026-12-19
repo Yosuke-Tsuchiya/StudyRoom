@@ -3234,9 +3234,9 @@ def render_room_lessons(activity):
             )
 
 
-def render_room_move_button(activity):
+def render_room_move_button(activity, label=None):
     st.button(
-        activity,
+        label or activity,
         key=f"move_to_{activity}",
         help=f"{activity}に移動します。",
         on_click=move_to_study_room,
@@ -3620,14 +3620,10 @@ def live_area():
         else:
             desk_html = f'<div class="room-desk-area"><div class="room-members">{members_html}</div></div>'
             room_stats = f"{room_count_text}　{recent_24h_text} / {recent_7d_text}"
-            if st.session_state.joined and activity in ACTIVITY_OPTIONS:
-                with st.container(border=True):
-                    render_room_move_button(activity)
-                    with st.expander(room_stats):
-                        st.markdown(desk_html, unsafe_allow_html=True)
-            else:
-                with st.expander(f"📘 {activity}　{room_stats}"):
-                    st.markdown(desk_html, unsafe_allow_html=True)
+            with st.expander(f"📘 {activity}　{room_stats}"):
+                if st.session_state.joined and activity in ACTIVITY_OPTIONS:
+                    render_room_move_button(activity, "この部屋に移動")
+                st.markdown(desk_html, unsafe_allow_html=True)
 
     if empty_rooms and st.session_state.joined:
         with st.expander("空き部屋一覧"):
@@ -3670,7 +3666,7 @@ def render_room_main():
     )
     if st.session_state.joined:
         st.caption(
-            "**部屋を移動**　部屋名を押すと移動します。空いている部屋は「空き部屋一覧」から選べます。  \n"
+            "**部屋を移動**　学習中の部屋を開き、「この部屋に移動」を押します。空いている部屋は「空き部屋一覧」から選べます。  \n"
             "**授業回を変更**　移動直後は「その他」です。黒板の「授業回を変更」から選べます。"
         )
     live_area()
