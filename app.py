@@ -201,6 +201,10 @@ header[data-testid="stHeader"] {
     margin-bottom: 2px;
     color: #6f4a27;
 }
+.st-key-sidebar_profile_panel [data-testid="stForm"] {
+    background-color: #fffdf9;
+    border-color: #e3d6c5;
+}
 [data-testid="stSidebar"] .stButton > button,
 [data-testid="stSidebar"] [data-testid="stFormSubmitButton"] button,
 [data-testid="stSidebar"] [data-testid="stLinkButton"] a {
@@ -3346,7 +3350,7 @@ with st.sidebar:
             unsafe_allow_html=True,
         )
     elif st.session_state.joined:
-        with st.form("studyroom_sidebar_profile"):
+        with st.container(key="sidebar_profile_panel"), st.form("studyroom_sidebar_profile"):
             st.subheader("表示情報の変更", anchor=False)
             nickname = st.text_input(
                 "ニックネーム",
