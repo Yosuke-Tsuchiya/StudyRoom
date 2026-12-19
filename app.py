@@ -1166,6 +1166,20 @@ header[data-testid="stHeader"] {
 .st-key-radio_rooms_layout[data-radio-collapsed] [data-testid="stColumn"]:has(.st-key-radio_main_panel) {
     display: none;
 }
+@media (max-width: 400px) {
+    .st-key-radio_rooms_layout[data-radio-collapsed] .st-key-classroom_title_row h3 {
+        font-size: 1.05rem;
+    }
+    .st-key-radio_restore .radio-panel-toggle {
+        gap: .3rem;
+        padding-inline: .4rem;
+        font-size: .78rem;
+    }
+    .st-key-radio_restore .radio-panel-toggle img {
+        width: 28px;
+        height: auto;
+    }
+}
 .radio-listeners {
     display: grid;
     justify-items: start;
@@ -3742,19 +3756,26 @@ def live_area():
         persist_preferences_to_browser(current_preferences())
 
 
-def render_room_main():
+def render_room_main(mark_url=None):
     if not st.session_state.joined:
         if st.session_state.last_study_summary:
             render_study_summary(st.session_state.last_study_summary)
         render_join_form(course_lesson_request)
-    st.subheader(
-        "学習中の部屋",
-        anchor=False,
-        help=(
-            "入室中の参加者のニックネーム、コメント、授業回、状態が表示されます。\n\n"
-            "グレーの机は、授業ページを開いている未入室の参加者を表しています。"
-        ),
-    )
+    with st.container(
+        key="classroom_title_row", horizontal=True, horizontal_alignment="distribute", vertical_alignment="center"
+    ):
+        st.subheader(
+            "学習中の部屋",
+            anchor=False,
+            width="content",
+            help=(
+                "入室中の参加者のニックネーム、コメント、授業回、状態が表示されます。\n\n"
+                "グレーの机は、授業ページを開いている未入室の参加者を表しています。"
+            ),
+        )
+        if mark_url:
+            with st.container(key="radio_restore", width="content"):
+                render_radio_panel_toggle(mark_url)
     if st.session_state.joined:
         st.caption(
             "**部屋を移動**　学習中の部屋を開き、「この部屋に移動」を押します。空いている部屋は「空き部屋一覧」から選べます。  \n"
@@ -3769,9 +3790,7 @@ if RADIO_CHANNELS:
     with st.container(key="radio_rooms_layout"):
         rooms_column, radio_column = st.columns(2, gap="medium")
         with rooms_column:
-            with st.container(key="radio_restore", width="content"):
-                render_radio_panel_toggle(mark_url)
-            render_room_main()
+            render_room_main(mark_url)
         with radio_column, st.container(key="radio_main_panel", border=True):
             with st.container(key="radio_brand", gap=None, horizontal_alignment="center"):
                 with st.container(key="radio_minimize", width="content"):
