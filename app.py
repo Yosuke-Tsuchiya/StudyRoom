@@ -3681,7 +3681,7 @@ def live_area():
                 st.markdown(desk_html, unsafe_allow_html=True)
 
     if empty_rooms and st.session_state.joined:
-        with st.expander("空き部屋一覧"):
+        with st.expander("空き部屋一覧", expanded=True):
             with st.container(horizontal=True):
                 for activity, _ in empty_rooms:
                     render_room_move_button(activity)
