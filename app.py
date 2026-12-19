@@ -887,8 +887,9 @@ header[data-testid="stHeader"] {
 [data-testid="stMain"] details:has([class*="st-key-occupied_room_action_"]) {
     position: relative;
 }
-[data-testid="stMain"] details[open]:has([class*="st-key-occupied_room_action_"]) > summary {
-    padding-inline-end: 9rem;
+[data-testid="stMain"] details:has([class*="st-key-occupied_room_action_"]) > summary strong {
+    padding-inline-end: 7.5rem;
+    line-height: 2.125rem;
 }
 [data-testid="stMain"] details [data-testid="stLayoutWrapper"]:has(> [class*="st-key-occupied_room_action_"]) {
     position: absolute;
@@ -1044,16 +1045,16 @@ header[data-testid="stHeader"] {
     .room-members {grid-template-columns: 1fr;}
 }
 .st-key-radio_rooms_layout .room-heading h3,
-.st-key-radio_rooms_layout details:has(.room-desk-area) summary strong {
+[data-testid="stMain"] details:has(.room-desk-area) > summary strong {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
-.st-key-radio_rooms_layout details:has(.room-desk-area) summary p {
+[data-testid="stMain"] details:has(.room-desk-area) > summary p {
     font-size: .78rem;
     line-height: 1.4;
 }
-.st-key-radio_rooms_layout details:has(.room-desk-area) summary strong {
+[data-testid="stMain"] details:has(.room-desk-area) > summary strong {
     display: block;
     margin-bottom: 2px;
     font-size: 1rem;
@@ -1067,7 +1068,7 @@ header[data-testid="stHeader"] {
         justify-self: end;
     }
     .st-key-radio_rooms_layout .room-heading h3,
-    .st-key-radio_rooms_layout details:has(.room-desk-area) summary strong {
+    [data-testid="stMain"] details:has(.room-desk-area) > summary strong {
         font-size: clamp(.8rem, 3.8vw, 1rem);
     }
     .st-key-radio_rooms_layout .room-counts > span {
@@ -3651,7 +3652,7 @@ def live_area():
         else:
             desk_html = f'<div class="room-desk-area"><div class="room-members">{members_html}</div></div>'
             room_stats = f"{room_count_text}　{recent_24h_text} / {recent_7d_text}"
-            with st.expander(f"📘 {activity}　{room_stats}"):
+            with st.expander(f"**📗 {activity}**\n{room_stats}"):
                 if st.session_state.joined and activity in ACTIVITY_OPTIONS:
                     with st.container(key=f"occupied_room_action_{ACTIVITY_OPTIONS.index(activity)}", width="content"):
                         render_room_move_button(activity, "この部屋に移動")
