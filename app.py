@@ -886,15 +886,21 @@ header[data-testid="stHeader"] {
 }
 [data-testid="stMain"] details:has([class*="st-key-occupied_room_action_"]) {
     position: relative;
+    anchor-scope: --occupied-room-summary;
+}
+[data-testid="stMain"] details:has([class*="st-key-occupied_room_action_"]) > summary {
+    anchor-name: --occupied-room-summary;
+    padding-inline-end: 8.25rem;
 }
 [data-testid="stMain"] details:has([class*="st-key-occupied_room_action_"]) > summary strong {
-    padding-inline-end: 7.5rem;
     line-height: 2.125rem;
 }
 [data-testid="stMain"] details [data-testid="stLayoutWrapper"]:has(> [class*="st-key-occupied_room_action_"]) {
     position: absolute;
-    inset-block-start: .4rem;
+    top: 1.875rem;
+    top: anchor(--occupied-room-summary 50%, 1.875rem);
     inset-inline-end: .75rem;
+    transform: translateY(-50%);
     width: max-content;
     z-index: 2;
 }
@@ -3652,7 +3658,7 @@ def live_area():
         else:
             desk_html = f'<div class="room-desk-area"><div class="room-members">{members_html}</div></div>'
             room_stats = f"{room_count_text}　{recent_24h_text} / {recent_7d_text}"
-            with st.expander(f"**📗 {activity}**\n{room_stats}"):
+            with st.expander(f"**📘 {activity}**\n{room_stats}"):
                 if st.session_state.joined and activity in ACTIVITY_OPTIONS:
                     with st.container(key=f"occupied_room_action_{ACTIVITY_OPTIONS.index(activity)}", width="content"):
                         render_room_move_button(activity, "この部屋に移動")
