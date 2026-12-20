@@ -75,6 +75,7 @@ AVATAR_COLOR_OPTIONS = {
     "やわらかピンク": "#f3a79d",
     "ラベンダー": "#c9b8ee",
     "ミント": "#8fd7cf",
+    "ライトグレー": "#d6dbe2",
 }
 AVATAR_COLOR_LABELS_BY_VALUE = {value: label for label, value in AVATAR_COLOR_OPTIONS.items()}
 PROHIBITED_AVATAR_CHARS = {"死", "殺", "暴", "犯", "毒", "血", "呪", "虐", "裸", "性", "嬲", "姦", "卍", "💀", "🔪", "🩸", "💣", "🖕"}
