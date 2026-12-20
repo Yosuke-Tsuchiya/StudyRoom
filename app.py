@@ -185,6 +185,30 @@ header[data-testid="stHeader"] {
     opacity: .82;
     font-size: .88rem;
 }
+.st-key-sidebar_studyroom_brand {
+    margin: .1rem 0 .85rem;
+    padding: .6rem .35rem .7rem;
+    border: 1px solid #e0cdb3;
+    border-radius: 10px;
+    background: #fcf5e9;
+    text-align: center;
+}
+.st-key-sidebar_studyroom_brand h1 {
+    margin: 0;
+    padding: 0;
+}
+.st-key-sidebar_studyroom_brand img {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 4 / 1;
+    object-fit: cover;
+    object-position: center 54%;
+}
+.st-key-sidebar_studyroom_brand p {
+    margin: .15rem 0 0;
+    font-size: .8rem;
+}
 .sidebar-notice {
     border: 1px solid rgba(139,96,54,.20);
     border-radius: 8px;
@@ -3541,15 +3565,13 @@ def render_room_move_button(activity, label, *, disabled=False):
 
 
 with st.sidebar:
-    st.markdown(
-        """
-        <div class="sidebar-brand">
-          <h1>📚 StudyRoom</h1>
-          <p>みんなのオンライン自習室</p>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+    with st.container(key="sidebar_studyroom_brand", gap=None):
+        logo_path = Path(__file__).with_name("static") / "studyroom-logo.webp"
+        logo_base64 = b64encode(logo_path.read_bytes()).decode("ascii")
+        st.html(
+            f'<h1><img src="data:image/webp;base64,{logo_base64}" alt="StudyRoom"></h1>'
+            "<p>みんなのオンライン自習室</p>"
+        )
     sidebar_status = st.empty()
     if st.session_state.joined:
         with st.container(key="sidebar_exit"):
