@@ -35,6 +35,7 @@ RADIO_MEDIA_BASE_URL = "https://studyroom-radio-media.yosuke-tsuchiya.workers.de
 DB_PATH = Path(os.getenv("STUDY_ROOM_DB", "study_room.db"))
 PREFERENCES_COOKIE_NAME = "studyroom_preferences"
 PRESENCE_TIMEOUT_MINUTES = 3
+STATUS_REFRESH_SECONDS = 120
 QUICK_JOIN_TIMEOUT_MINUTES = 60
 NICKNAME_MAX_WIDTH = 20
 COMMENT_MAX_WIDTH = 40
@@ -2028,6 +2029,16 @@ def post_status_webhook(label, payload, webhook_url, token):
     ok, error = post_json_webhook(payload, webhook_url=webhook_url, token=token)
     if not ok:
         print(f"[status-sync:{label}] failed: {error}")
+    return ok
+
+
+def status_presence_expiry(row):
+    if row["participation_type"] == "quick":
+        return row["expires_at"]
+    last_seen = parse_iso_datetime(row["last_seen"])
+    if last_seen is None:
+        return None
+    return (last_seen + timedelta(minutes=PRESENCE_TIMEOUT_MINUTES)).isoformat(timespec="seconds")
 
 
 def fetch_status_summary_counts():
@@ -2044,7 +2055,7 @@ def fetch_status_summary_counts():
             """
             SELECT
                 session_id, activity, detail, avatar, avatar_color,
-                difficulty, participation_type, joined_at
+                difficulty, participation_type, joined_at, last_seen, expires_at
             FROM participants
             ORDER BY activity, joined_at
             """
@@ -2061,15 +2072,16 @@ def fetch_status_summary_counts():
             "difficulty": normalize_difficulty(row["difficulty"]),
             "participation_type": row["participation_type"] or "regular",
             "joined_at": row["joined_at"],
+            "presence_expires_at": status_presence_expiry(row),
         }
         for row in participant_rows
     ]
     return total_online, rooms, participants
 
 
-def sync_status_summary():
+def build_status_summary():
     total_online, rooms, participants = fetch_status_summary_counts()
-    payload = {
+    return {
         "type": "status_summary",
         "total_online": total_online,
         "free_room_online": rooms.get("フリールーム", 0),
@@ -2077,21 +2089,56 @@ def sync_status_summary():
         "participants": participants,
         "updated_at": now_iso(),
     }
-    worker_webhook_url = get_config_value("STATUS_IMAGE_WEBHOOK_URL")
-    worker_token = get_config_value("STATUS_IMAGE_WEBHOOK_TOKEN")
-    webhook_targets = (
-        [("worker", worker_webhook_url, worker_token)]
-        if worker_webhook_url
-        else [("gas", get_config_value("FEEDBACK_WEBHOOK_URL"), get_config_value("FEEDBACK_WEBHOOK_TOKEN"))]
-    )
-    for label, webhook_url, token in webhook_targets:
-        if not webhook_url:
-            continue
-        threading.Thread(
-            target=post_status_webhook,
-            args=(label, payload, webhook_url, token),
-            daemon=True,
-        ).start()
+
+
+@st.cache_resource
+def status_summary_sync_state():
+    return {"lock": threading.Lock(), "pending": False, "running": False, "refresh_at": 0.0}
+
+
+def sync_status_summary(*, refresh=False):
+    webhook_url = get_config_value("STATUS_IMAGE_WEBHOOK_URL")
+    if not webhook_url:
+        if refresh:
+            return
+        gas_url = get_config_value("FEEDBACK_WEBHOOK_URL")
+        if gas_url:
+            threading.Thread(
+                target=post_status_webhook,
+                args=("gas", build_status_summary(), gas_url, get_config_value("FEEDBACK_WEBHOOK_TOKEN")),
+                daemon=True,
+            ).start()
+        return
+
+    token = get_config_value("STATUS_IMAGE_WEBHOOK_TOKEN")
+    state = status_summary_sync_state()
+    with state["lock"]:
+        now = time.monotonic()
+        if refresh and now < state["refresh_at"]:
+            return
+        state["refresh_at"] = now + STATUS_REFRESH_SECONDS
+        state["pending"] = True
+        if state["running"]:
+            return
+        state["running"] = True
+
+    def publish():
+        while True:
+            with state["lock"]:
+                if not state["pending"]:
+                    state["running"] = False
+                    return
+                state["pending"] = False
+            try:
+                if not post_status_webhook("worker", build_status_summary(), webhook_url, token):
+                    time.sleep(2)
+                    post_status_webhook("worker", build_status_summary(), webhook_url, token)
+            except (sqlite3.Error, ValueError) as exc:
+                print(f"[status-sync:worker] failed: {exc}")
+            # Coalesce changes during the write and respect KV's per-key write interval.
+            time.sleep(1.1)
+
+    threading.Thread(target=publish, daemon=True).start()
 
 
 def status_worker_base_url() -> str:
@@ -3815,6 +3862,7 @@ def live_area():
                 participation_type=st.session_state.participation_type,
                 expires_at=expires_at,
             )
+            sync_status_summary(refresh=True)
 
     participants = list(fetch_participants()) + load_unchecked_participants()
     radio_playback = {}
