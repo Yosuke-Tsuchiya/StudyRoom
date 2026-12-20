@@ -203,8 +203,8 @@ header[data-testid="stHeader"] {
     color: #6f4a27;
 }
 .st-key-sidebar_profile_panel [data-testid="stForm"] {
-    background-color: #fffdf9;
-    border-color: #e3d6c5;
+    background-color: #ede4d7;
+    border-color: #d2c3ae;
 }
 [data-testid="stSidebar"] .stButton > button,
 [data-testid="stSidebar"] [data-testid="stFormSubmitButton"] button,
