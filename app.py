@@ -1162,6 +1162,24 @@ header[data-testid="stHeader"] {
     margin-bottom: 2px;
     font-size: 1rem;
 }
+@media (max-width: 600px) {
+    .st-key-radio_rooms_layout .room-heading h3,
+    [data-testid="stMain"] details:has(.room-desk-area) > summary strong {
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+    [data-testid="stMain"] details:has([class*="st-key-occupied_room_action_"]) > summary {
+        padding-inline-end: .75rem;
+    }
+    [data-testid="stMain"] details:has([class*="st-key-occupied_room_action_"]) > summary strong {
+        line-height: 1.35;
+    }
+    [data-testid="stMain"] details [data-testid="stLayoutWrapper"]:has(> [class*="st-key-occupied_room_action_"]) {
+        position: static;
+        transform: none;
+        margin: .5rem .75rem .5rem auto;
+    }
+}
 @media (max-width: 480px) {
     .st-key-current_board:has(.st-key-current_board_action) {
         grid-template-columns: minmax(0, 1fr);
@@ -2799,12 +2817,11 @@ def render_study_summary(summary):
         """,
         unsafe_allow_html=True,
     )
-    copy_text = build_study_summary_copy_text(summary)
-    copy_text_json = json.dumps(copy_text, ensure_ascii=False)
-    components.html(
-        f"""
-        <div style="margin: -4px 0 10px 0;">
-          <div style="display:flex; gap:8px; align-items:center;">
+    copy_summary = st.components.v2.component(
+        "studyroom_copy_summary",
+        html="""
+        <div>
+          <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
             <button id="copy-study-summary" type="button" style="
               border:1px solid rgba(120,76,35,.34);
               border-radius:8px;
@@ -2815,27 +2832,31 @@ def render_study_summary(summary):
               cursor:pointer;
               box-shadow:inset 0 1px 0 rgba(255,255,255,.28), 0 3px 8px rgba(91,62,35,.14);
             ">学習時間をコピー</button>
-            <span id="copy-study-summary-status" style="font-size:12px; color:#6f4a27;"></span>
+            <span id="copy-study-summary-status" role="status" style="font-size:12px; color:#6f4a27;"></span>
           </div>
           <div style="margin-top:5px; font-size:12px; line-height:1.4; color:#6f4a27;">
             コピーした内容は、スプレッドシートに貼り付けるなどして、ご自身の学習時間の管理に活用できます。
           </div>
         </div>
-        <script>
-          const button = document.getElementById("copy-study-summary");
-          const status = document.getElementById("copy-study-summary-status");
-          button.addEventListener("click", async () => {{
-            try {{
-              await navigator.clipboard.writeText({copy_text_json});
-              status.textContent = "コピーしました";
-            }} catch (error) {{
-              status.textContent = "コピーできませんでした";
-            }}
-          }});
-        </script>
         """,
-        height=76,
+        js="""
+        export default function ({ parentElement, data }) {
+          const button = parentElement.querySelector("#copy-study-summary");
+          const status = parentElement.querySelector("#copy-study-summary-status");
+          async function copyStudyTime() {
+            try {
+              await navigator.clipboard.writeText(data.text);
+              status.textContent = "コピーしました";
+            } catch {
+              status.textContent = "コピーできませんでした";
+            }
+          }
+          button.addEventListener("click", copyStudyTime);
+          return () => button.removeEventListener("click", copyStudyTime);
+        }
+        """,
     )
+    copy_summary(key="copy_study_summary", data={"text": build_study_summary_copy_text(summary)})
     radio_items = "".join(
         f'<li><span class="study-summary-radio-icon" aria-hidden="true">{safe_text(info["icon"])}</span>'
         f'<span>{safe_text(info["name"])}：{format_duration_seconds(summary["radio_seconds"][channel])}</span></li>'
