@@ -206,6 +206,13 @@ header[data-testid="stHeader"] {
     background-color: #ede4d7;
     border-color: #d2c3ae;
 }
+.st-key-sidebar_avatar :is([data-testid="stTextInputRootElement"], [data-baseweb="input"]) {
+    max-width: 3rem;
+}
+.st-key-sidebar_avatar input {
+    padding-inline: .25rem;
+    text-align: center;
+}
 [data-testid="stSidebar"] .stButton > button,
 [data-testid="stSidebar"] [data-testid="stFormSubmitButton"] button,
 [data-testid="stSidebar"] [data-testid="stLinkButton"] a {
@@ -3616,6 +3623,7 @@ with st.sidebar:
                 MOOD_OPTIONS,
                 index=MOOD_OPTIONS.index(st.session_state.mood)
                 if st.session_state.mood in MOOD_OPTIONS else 0,
+                help="「動画視聴中」や「復習中」など、今の学習の様子を選びます。選んだ状態は、教室の自分の机に表示されます。",
                 key="sidebar_mood",
             )
             difficulty = st.selectbox(
