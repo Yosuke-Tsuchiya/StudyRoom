@@ -186,12 +186,42 @@ header[data-testid="stHeader"] {
     font-size: .88rem;
 }
 .st-key-sidebar_studyroom_brand {
+    position: relative;
     margin: .1rem 0 .85rem;
     padding: .6rem .35rem .7rem;
-    border: 1px solid #e0cdb3;
+    border: 1px solid #b89a72;
     border-radius: 10px;
-    background: #fcf5e9;
+    background: #fefefe;
+    box-shadow: 0 2px 4px #62482912;
     text-align: center;
+}
+.st-key-sidebar_studyroom_brand::after {
+    content: "";
+    position: absolute;
+    inset: 3px;
+    border: 1px solid #e9dcc8;
+    border-radius: 6px;
+    pointer-events: none;
+}
+.st-key-sidebar_studyroom_brand:has(details[open]) {
+    border-color: #725643;
+    background: #724f3e;
+}
+.st-key-sidebar_studyroom_brand:has(details[open])::after {
+    border-color: #f0d6b44d;
+}
+.st-key-sidebar_studyroom_brand summary {
+    display: block;
+    cursor: pointer;
+    list-style: none;
+    border-radius: 6px;
+}
+.st-key-sidebar_studyroom_brand summary::-webkit-details-marker {
+    display: none;
+}
+.st-key-sidebar_studyroom_brand summary:focus-visible {
+    outline: 2px solid #b89a72;
+    outline-offset: 1px;
 }
 .st-key-sidebar_studyroom_brand h1 {
     margin: 0;
@@ -205,9 +235,16 @@ header[data-testid="stHeader"] {
     object-fit: cover;
     object-position: center 54%;
 }
+.st-key-sidebar_studyroom_brand details:not([open]) .brand-logo-mocha,
+.st-key-sidebar_studyroom_brand details[open] .brand-logo-white {
+    display: none;
+}
 .st-key-sidebar_studyroom_brand p {
     margin: .15rem 0 0;
     font-size: .8rem;
+}
+.st-key-sidebar_studyroom_brand:has(details[open]) p {
+    color: #fff;
 }
 .sidebar-notice {
     border: 1px solid rgba(139,96,54,.20);
@@ -3566,10 +3603,14 @@ def render_room_move_button(activity, label, *, disabled=False):
 
 with st.sidebar:
     with st.container(key="sidebar_studyroom_brand", gap=None):
-        logo_path = Path(__file__).with_name("static") / "studyroom-logo.webp"
-        logo_base64 = b64encode(logo_path.read_bytes()).decode("ascii")
+        logo_dir = Path(__file__).with_name("static")
+        white_logo = b64encode((logo_dir / "studyroom-logo-white.webp").read_bytes()).decode("ascii")
+        mocha_logo = b64encode((logo_dir / "studyroom-logo-mocha.webp").read_bytes()).decode("ascii")
         st.html(
-            f'<h1><img src="data:image/webp;base64,{logo_base64}" alt="StudyRoom"></h1>'
+            '<details><summary title="ロゴの配色を切り替える"><h1>'
+            f'<img class="brand-logo-white" src="data:image/webp;base64,{white_logo}" alt="StudyRoom">'
+            f'<img class="brand-logo-mocha" src="data:image/webp;base64,{mocha_logo}" alt="StudyRoom">'
+            "</h1></summary></details>"
             "<p>みんなのオンライン自習室</p>"
         )
     sidebar_status = st.empty()
