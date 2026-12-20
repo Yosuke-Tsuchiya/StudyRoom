@@ -619,7 +619,7 @@ header[data-testid="stHeader"] {
     height: 100%;
     min-width: 0;
 }
-.avatar:has(.radio-channel-badge) {
+.room-card:not(.quick-checkin-card) .avatar {
     margin-inline-start: 6px;
 }
 .radio-channel-badge {
@@ -3962,15 +3962,15 @@ def render_classroom_comment():
     has_comment = st.session_state.comment not in ("", DEFAULT_COMMENT)
     with st.container(key="classroom_comment_tools", gap=None):
         st.button(
-            "ひとことを編集" if has_comment else "ひとことを書く",
+            "吹き出しを編集" if has_comment else "吹き出しに書く",
             key="classroom_comment_toggle",
-            icon=":material/edit:",
+            icon=":material/chat_bubble:",
             on_click=toggle_classroom_comment,
         )
         if st.session_state.get("classroom_comment_open", False):
             with st.container(key="classroom_comment_popup"), st.form("classroom_comment", border=False):
                 st.text_input(
-                    "ひとことコメント",
+                    "吹き出しのコメント",
                     key="classroom_comment_draft",
                     placeholder="例：今日は第3回を復習",
                 )
