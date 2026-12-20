@@ -3962,9 +3962,9 @@ def render_classroom_comment():
     has_comment = st.session_state.comment not in ("", DEFAULT_COMMENT)
     with st.container(key="classroom_comment_tools", gap=None):
         st.button(
-            "吹き出しを編集" if has_comment else "吹き出しに書く",
+            "ひとことを編集" if has_comment else "ひとことを書く",
             key="classroom_comment_toggle",
-            icon=":material/chat_bubble:",
+            icon="💬",
             on_click=toggle_classroom_comment,
         )
         if st.session_state.get("classroom_comment_open", False):
