@@ -189,9 +189,9 @@ header[data-testid="stHeader"] {
     position: relative;
     margin: .1rem 0 .85rem;
     padding: .6rem .35rem .7rem;
-    border: 1px solid #b89a72;
+    border: 1px solid #725643;
     border-radius: 10px;
-    background: #fefefe;
+    background: #724f3e;
     box-shadow: 0 2px 4px #62482912;
     text-align: center;
 }
@@ -199,16 +199,16 @@ header[data-testid="stHeader"] {
     content: "";
     position: absolute;
     inset: 3px;
-    border: 1px solid #e9dcc8;
+    border: 1px solid #f0d6b44d;
     border-radius: 6px;
     pointer-events: none;
 }
 .st-key-sidebar_studyroom_brand:has(details[open]) {
-    border-color: #725643;
-    background: #724f3e;
+    border-color: #b89a72;
+    background: #fefefe;
 }
 .st-key-sidebar_studyroom_brand:has(details[open])::after {
-    border-color: #f0d6b44d;
+    border-color: #e9dcc8;
 }
 .st-key-sidebar_studyroom_brand summary {
     display: block;
@@ -235,15 +235,15 @@ header[data-testid="stHeader"] {
     object-fit: cover;
     object-position: center 54%;
 }
-.st-key-sidebar_studyroom_brand details:not([open]) .brand-logo-mocha,
-.st-key-sidebar_studyroom_brand details[open] .brand-logo-white {
+.st-key-sidebar_studyroom_brand details:not([open]) .brand-logo-white,
+.st-key-sidebar_studyroom_brand details[open] .brand-logo-mocha {
     display: none;
 }
 .st-key-sidebar_studyroom_brand p {
     margin: .15rem 0 0;
     font-size: .8rem;
 }
-.st-key-sidebar_studyroom_brand:has(details[open]) p {
+.st-key-sidebar_studyroom_brand:has(details:not([open])) p {
     color: #fff;
 }
 .sidebar-notice {
@@ -3607,7 +3607,7 @@ with st.sidebar:
         white_logo = b64encode((logo_dir / "studyroom-logo-white.webp").read_bytes()).decode("ascii")
         mocha_logo = b64encode((logo_dir / "studyroom-logo-mocha.webp").read_bytes()).decode("ascii")
         st.html(
-            '<details><summary title="ロゴの配色を切り替える"><h1>'
+            "<details><summary><h1>"
             f'<img class="brand-logo-white" src="data:image/webp;base64,{white_logo}" alt="StudyRoom">'
             f'<img class="brand-logo-mocha" src="data:image/webp;base64,{mocha_logo}" alt="StudyRoom">'
             "</h1></summary></details>"
