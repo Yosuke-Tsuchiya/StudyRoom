@@ -16,6 +16,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pandas as pd
+import regex
 import streamlit as st
 import streamlit.components.v1 as components
 
@@ -2984,17 +2985,11 @@ def validate_comment(value) -> str | None:
 
 def validate_avatar(value) -> str | None:
     text = normalize_avatar(value)
-    if text in PROHIBITED_AVATAR_CHARS:
+    if PROHIBITED_AVATAR_CHARS.intersection(text):
         return "この文字は使用できません。別の文字を選んでください。"
 
-    compact = text.replace("\ufe0e", "").replace("\ufe0f", "")
-    if "\u200d" in compact:
-        if len(compact) > 5:
-            return "教室画像に表示する文字は1文字で入力してください。"
-        return None
-
-    if len(compact) != 1:
-        return "教室画像に表示する文字は1文字で入力してください。"
+    if not regex.fullmatch(r"\X", text) or not regex.search(r"[\p{L}\p{N}\p{P}\p{S}]", text):
+        return "教室画像に表示する文字や絵文字は、見た目で1文字分を入力してください。"
     return None
 
 
@@ -3717,7 +3712,6 @@ with st.sidebar:
                 "アイコンの文字",
                 value="" if st.session_state.avatar == DEFAULT_AVATAR else st.session_state.avatar,
                 placeholder=DEFAULT_AVATAR,
-                max_chars=5,
                 help="文字や絵文字を1つ設定できます。空欄の場合は 🧑‍💻 が表示されます。設定した文字は授業ページの教室画像にも反映されます。",
                 key="sidebar_avatar",
             )
