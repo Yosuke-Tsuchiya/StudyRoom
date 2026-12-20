@@ -115,7 +115,9 @@ QUICK_COURSE_CODES = {
 
 st.set_page_config(
     page_title=APP_TITLE,
-    page_icon="📚",
+    page_icon="data:image/png;base64," + b64encode(
+        (Path(__file__).with_name("static") / "studyroom-favicon.png").read_bytes()
+    ).decode("ascii"),
     layout="wide",
 )
 

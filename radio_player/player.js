@@ -14,6 +14,8 @@ export default function ({ parentElement, data, setTriggerValue }) {
   const channelMenu = get("channel");
   const channelSummary = channelMenu.querySelector("summary");
   const channelOptions = get("channel-options");
+  const nativeSelect = get("native-channel-select");
+  const nativeIcon = get("native-channel-icon");
   const cover = get("cover");
   cover.addEventListener("error", () => { cover.hidden = true; });
   const equalizer = get("equalizer");
@@ -25,6 +27,7 @@ export default function ({ parentElement, data, setTriggerValue }) {
   const play = get("play");
   const playLabel = play.querySelector(".button-label");
   const slider = get("volume");
+  const volumeValue = get("volume-value");
   const mute = get("mute");
   const previousTrack = get("previous-track");
   const nextTrack = get("next-track");
@@ -50,6 +53,8 @@ export default function ({ parentElement, data, setTriggerValue }) {
   let bufferingSince = null;
   let trackTransition = false;
   let sourceVersion = 0;
+  let audioContext;
+  let gain;
   try {
     const saved = localStorage.getItem(preferenceKey);
     if (saved !== null && Number.isFinite(Number(saved))) {
@@ -58,11 +63,33 @@ export default function ({ parentElement, data, setTriggerValue }) {
   } catch {
     // Playback is available with browser storage disabled.
   }
-  audio.volume = volume / 100;
+  const nativeVolumeSupported = Reflect.set(audio, "volume", .5) && audio.volume === .5;
+  const AudioContextClass = window.AudioContext ?? window.webkitAudioContext;
+  const useGain = !nativeVolumeSupported && Boolean(AudioContextClass);
+  if (useGain) audio.crossOrigin = "anonymous";
+  if (!nativeVolumeSupported && !useGain) {
+    slider.disabled = true;
+    volumeValue.textContent = "端末";
+    volumeValue.title = "端末の音量ボタンで調整してください。";
+  }
+  applyVolume();
+
+  function applyVolume() {
+    if (nativeVolumeSupported) audio.volume = volume / 100;
+    if (gain) gain.gain.value = audio.muted ? 0 : volume / 100;
+    if (!slider.disabled) {
+      slider.value = volume;
+      volumeValue.value = volume + "%";
+    }
+  }
+
+  function resumeAudioContext() {
+    if (audioContext && audioContext.state !== "running") return audioContext.resume();
+  }
 
   function report(playing) {
     const now = Date.now();
-    const audible = playing && !audio.muted && audio.volume > 0;
+    const audible = playing && !audio.muted && (slider.disabled || volume > 0);
     if (layout?.dataset.radioPlaybackOwner === playerId) {
       const playback = playing ? (audible ? "playing" : "muted") : "paused";
       if (layout.dataset.radioPlayback !== playback) layout.dataset.radioPlayback = playback;
@@ -81,7 +108,8 @@ export default function ({ parentElement, data, setTriggerValue }) {
       && Date.now() - bufferingSince < 8000;
     const ready = !audio.paused && !audio.ended
       && (audio.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA || briefBuffer);
-    report(!audio.error && (ready || (trackTransition && briefBuffer)));
+    const outputReady = !audioContext || audioContext.state === "running";
+    report(outputReady && !audio.error && (ready || (trackTransition && briefBuffer)));
   }
 
   function updateControls() {
@@ -89,8 +117,6 @@ export default function ({ parentElement, data, setTriggerValue }) {
     playLabel.textContent = audio.paused ? "再生" : "一時停止";
     const trackLabel = audio.paused ? "選択中の曲" : "再生中の曲";
     if (trackState.textContent !== trackLabel) trackState.textContent = trackLabel;
-    slider.value = Math.round(audio.volume * 100);
-    get("volume-value").value = slider.value + "%";
     mute.classList.toggle("is-muted", audio.muted);
     const muteLabel = audio.muted ? "ミュート解除" : "ミュート";
     mute.setAttribute("aria-label", muteLabel);
@@ -101,7 +127,15 @@ export default function ({ parentElement, data, setTriggerValue }) {
     const version = sourceVersion;
     status.textContent = "";
     try {
-      await audio.play();
+      if (useGain && !audioContext) {
+        audioContext = new AudioContextClass();
+        gain = audioContext.createGain();
+        applyVolume();
+        audioContext.createMediaElementSource(audio).connect(gain);
+        gain.connect(audioContext.destination);
+        audioContext.addEventListener("statechange", updatePlayback);
+      }
+      await Promise.all([resumeAudioContext(), audio.play()]);
     } catch {
       if (sourceVersion === version && !audio.error) {
         trackTransition = false;
@@ -146,6 +180,8 @@ export default function ({ parentElement, data, setTriggerValue }) {
     const channel = channels[channelId];
     channelSummary.querySelector(".channel-icon").textContent = channel.icon;
     channelSummary.querySelector(".channel-name").textContent = channel.name;
+    nativeSelect.value = channelId;
+    nativeIcon.textContent = channel.icon;
     for (const option of channelOptions.children) {
       option.setAttribute("aria-current", String(option.value === channelId));
     }
@@ -165,6 +201,7 @@ export default function ({ parentElement, data, setTriggerValue }) {
   }
 
   for (const [id, channel] of Object.entries(channels)) {
+    nativeSelect.add(new Option(channel.name, id));
     const option = document.createElement("button");
     option.type = "button";
     option.value = id;
@@ -184,6 +221,7 @@ export default function ({ parentElement, data, setTriggerValue }) {
     });
     channelOptions.append(option);
   }
+  nativeSelect.addEventListener("change", () => selectChannel(nativeSelect.value));
   channelMenu.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && channelMenu.open) {
       event.preventDefault();
@@ -221,10 +259,16 @@ export default function ({ parentElement, data, setTriggerValue }) {
     audio.loop = trackLoop.checked || channels[channelId].tracks.length === 1;
   });
   slider.addEventListener("input", () => {
-    audio.volume = Number(slider.value) / 100;
-    try { localStorage.setItem(preferenceKey, slider.value); } catch {}
+    volume = Number(slider.value);
+    applyVolume();
+    updatePlayback();
+    try { localStorage.setItem(preferenceKey, String(volume)); } catch {}
   });
-  mute.addEventListener("click", () => { audio.muted = !audio.muted; });
+  mute.addEventListener("click", () => {
+    audio.muted = !audio.muted;
+    applyVolume();
+    updatePlayback();
+  });
   audio.addEventListener("waiting", () => {
     bufferingSince ??= Date.now();
     equalizer.hidden = true;
@@ -249,10 +293,18 @@ export default function ({ parentElement, data, setTriggerValue }) {
   });
   for (const event of ["play", "playing", "pause", "volumechange"]) {
     audio.addEventListener(event, () => {
+      if (event === "volumechange") {
+        if (nativeVolumeSupported) volume = Math.round(audio.volume * 100);
+        applyVolume();
+      }
       updateControls();
       updatePlayback();
     });
   }
+  function resumeOnReturn() {
+    if (!document.hidden && !audio.paused) resumeAudioContext()?.catch(() => {});
+  }
+  document.addEventListener("visibilitychange", resumeOnReturn);
   const poll = setInterval(updatePlayback, 1000);
   selectChannel(Object.keys(channels)[0]);
 
@@ -261,9 +313,14 @@ export default function ({ parentElement, data, setTriggerValue }) {
       mounts.delete(root);
       clearInterval(poll);
       document.removeEventListener("pointerdown", closeChannelMenu);
+      document.removeEventListener("visibilitychange", resumeOnReturn);
       audio.pause();
       audio.removeAttribute("src");
       audio.load();
+      if (audioContext) {
+        audioContext.removeEventListener("statechange", updatePlayback);
+        audioContext.close().catch(() => {});
+      }
       if (layout?.dataset.radioPlaybackOwner === playerId) {
         delete layout.dataset.radioPlaybackOwner;
         delete layout.dataset.radioPlayback;

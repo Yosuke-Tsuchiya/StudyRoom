@@ -96,6 +96,31 @@
 }
 .radio .channel-options button[aria-current="true"] { background: #e8eddf; }
 .radio .channel-options button:hover { background: #f1e5ce; }
+.radio .native-channel { display: none; }
+@media (pointer: coarse) {
+  .radio .channel { display: none; }
+  .radio .native-channel { position: relative; display: block; }
+  .radio .native-channel-icon {
+    position: absolute;
+    inset-inline-start: .5rem;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 1.5rem;
+    text-align: center;
+    pointer-events: none;
+  }
+  .radio .native-channel-select {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 44px;
+    padding-inline: 2.25rem .45rem;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--paper);
+    color: var(--ink);
+    font: inherit;
+  }
+}
 .radio .description {
   margin-inline-start: auto;
   padding: .25rem .55rem;
@@ -183,7 +208,7 @@
   content: "";
 }
 .radio .previous-track .skip-symbol { transform: scaleX(-1); }
-.radio :is(button, summary, input, a):focus-visible {
+.radio :is(button, summary, input, select, a):focus-visible {
   outline: 2px solid #34684c;
   outline-offset: 2px;
 }
