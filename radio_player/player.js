@@ -63,7 +63,10 @@ export default function ({ parentElement, data, setTriggerValue }) {
   } catch {
     // Playback is available with browser storage disabled.
   }
-  const nativeVolumeSupported = Reflect.set(audio, "volume", .5) && audio.volume === .5;
+  const volumeLocked = /iPhone|iPod/.test(navigator.userAgent)
+    || (CSS.supports("selector(:volume-locked)") && audio.matches(":volume-locked"));
+  const nativeVolumeSupported = !volumeLocked
+    && Reflect.set(audio, "volume", .5) && audio.volume === .5;
   const AudioContextClass = window.AudioContext ?? window.webkitAudioContext;
   const useGain = !nativeVolumeSupported && Boolean(AudioContextClass);
   if (useGain) audio.crossOrigin = "anonymous";
@@ -76,7 +79,7 @@ export default function ({ parentElement, data, setTriggerValue }) {
 
   function applyVolume() {
     if (nativeVolumeSupported) audio.volume = volume / 100;
-    if (gain) gain.gain.value = audio.muted ? 0 : volume / 100;
+    if (gain) gain.gain.setValueAtTime(audio.muted ? 0 : volume / 100, audioContext.currentTime);
     if (!slider.disabled) {
       slider.value = volume;
       volumeValue.value = volume + "%";
@@ -135,6 +138,7 @@ export default function ({ parentElement, data, setTriggerValue }) {
         gain.connect(audioContext.destination);
         audioContext.addEventListener("statechange", updatePlayback);
       }
+      if (!audio.hasAttribute("src")) audio.src = channels[channelId].tracks[trackIndex].audioUrl;
       await Promise.all([resumeAudioContext(), audio.play()]);
     } catch {
       if (sourceVersion === version && !audio.error) {
@@ -156,7 +160,8 @@ export default function ({ parentElement, data, setTriggerValue }) {
     const track = tracks[trackIndex];
     trackLoop.checked = false;
     audio.loop = tracks.length === 1;
-    audio.src = track.audioUrl;
+    // On browsers with locked volume, attach the audio graph before loading the first track.
+    if (!useGain || audioContext) audio.src = track.audioUrl;
     get("track-title").textContent = track.title || "";
     get("track-position").textContent = `${trackIndex + 1} / ${tracks.length}`;
     get("track-info").hidden = !track.title;
@@ -258,12 +263,16 @@ export default function ({ parentElement, data, setTriggerValue }) {
   trackLoop.addEventListener("change", () => {
     audio.loop = trackLoop.checked || channels[channelId].tracks.length === 1;
   });
-  slider.addEventListener("input", () => {
-    volume = Number(slider.value);
+  function changeVolume() {
+    const nextVolume = Number(slider.value);
+    if (nextVolume === volume) return;
+    volume = nextVolume;
     applyVolume();
     updatePlayback();
     try { localStorage.setItem(preferenceKey, String(volume)); } catch {}
-  });
+  }
+  slider.addEventListener("input", changeVolume);
+  slider.addEventListener("change", changeVolume);
   mute.addEventListener("click", () => {
     audio.muted = !audio.muted;
     applyVolume();

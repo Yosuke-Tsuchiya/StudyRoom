@@ -282,6 +282,9 @@
   background: #efd9b5;
 }
 .radio .volume { width: 100%; min-width: 0; height: 24px; margin: 0; accent-color: var(--green); cursor: pointer; }
+@media (pointer: coarse) {
+  .radio .volume { height: 36px; touch-action: pan-y; }
+}
 .radio .volume-value { text-align: right; font-variant-numeric: tabular-nums; }
 .radio .youtube { justify-self: start; color: #674c31; font-size: .78rem; text-underline-offset: .2em; }
 .radio .youtube::after { content: " ↗"; }
