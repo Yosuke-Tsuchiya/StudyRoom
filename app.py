@@ -195,7 +195,7 @@ header[data-testid="stHeader"] {
     padding: .6rem .35rem .7rem;
     border: 1px solid #725643;
     border-radius: 10px;
-    background: #724f3e;
+    background: #412f22;
     box-shadow: 0 2px 4px #62482912;
     text-align: center;
 }
