@@ -199,20 +199,9 @@ header[data-testid="stHeader"] {
     box-shadow: 0 2px 4px #62482912;
     text-align: center;
 }
-.st-key-sidebar_studyroom_brand::after {
-    content: "";
-    position: absolute;
-    inset: 3px;
-    border: 1px solid #f0d6b44d;
-    border-radius: 6px;
-    pointer-events: none;
-}
 .st-key-sidebar_studyroom_brand:has(details[open]) {
     border-color: #b89a72;
     background: #e8d2b0;
-}
-.st-key-sidebar_studyroom_brand:has(details[open])::after {
-    border-color: #a88b65;
 }
 .st-key-sidebar_studyroom_brand summary {
     display: block;
