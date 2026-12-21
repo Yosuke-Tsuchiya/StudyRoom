@@ -209,7 +209,7 @@ header[data-testid="stHeader"] {
 }
 .st-key-sidebar_studyroom_brand:has(details[open]) {
     border-color: #b89a72;
-    background: #fefefe;
+    background: #e8d2b0;
 }
 .st-key-sidebar_studyroom_brand:has(details[open])::after {
     border-color: #e9dcc8;
@@ -239,6 +239,28 @@ header[data-testid="stHeader"] {
     object-fit: cover;
     object-position: center 54%;
 }
+.st-key-sidebar_studyroom_brand .brand-logo-mocha {
+    position: relative;
+    display: block;
+    aspect-ratio: 4 / 1;
+}
+.brand-logo-mocha::before,
+.brand-logo-mocha::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+}
+/* The cut points align with the artwork's icon and the Study/Room boundary. */
+.brand-logo-mocha::before {
+    background: var(--brand-bubble-art) center 54% / cover no-repeat;
+    mask: var(--brand-mocha-art) center 54% / cover no-repeat;
+    clip-path: inset(0 70% 0 0);
+}
+.brand-logo-mocha::after {
+    background: linear-gradient(90deg, #ffe094 0 61.6%, #ebb858 61.6% 100%);
+    mask: var(--brand-mocha-art) center 54% / cover no-repeat;
+    clip-path: inset(0 0 0 30%);
+}
 .st-key-sidebar_studyroom_brand details:not([open]) .brand-logo-white,
 .st-key-sidebar_studyroom_brand details[open] .brand-logo-mocha {
     display: none;
@@ -248,7 +270,7 @@ header[data-testid="stHeader"] {
     font-size: .8rem;
 }
 .st-key-sidebar_studyroom_brand:has(details:not([open])) p {
-    color: #fff;
+    color: #ceb99c;
 }
 .sidebar-notice {
     border: 1px solid rgba(139,96,54,.20);
@@ -3672,10 +3694,13 @@ with st.sidebar:
         logo_dir = Path(__file__).with_name("static")
         white_logo = b64encode((logo_dir / "studyroom-logo-white.webp").read_bytes()).decode("ascii")
         mocha_logo = b64encode((logo_dir / "studyroom-logo-mocha.webp").read_bytes()).decode("ascii")
+        cream_bubble = b64encode((logo_dir / "studyroom-logo-cream-bubble.webp").read_bytes()).decode("ascii")
         st.html(
             "<details><summary><h1>"
             f'<img class="brand-logo-white" src="data:image/webp;base64,{white_logo}" alt="StudyRoom">'
-            f'<img class="brand-logo-mocha" src="data:image/webp;base64,{mocha_logo}" alt="StudyRoom">'
+            f'<span class="brand-logo-mocha" role="img" aria-label="StudyRoom" '
+            f"style=\"--brand-mocha-art: url('data:image/webp;base64,{mocha_logo}'); "
+            f"--brand-bubble-art: url('data:image/webp;base64,{cream_bubble}')\"></span>"
             "</h1></summary></details>"
             "<p>みんなのオンライン自習室</p>"
         )
