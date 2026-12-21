@@ -212,7 +212,7 @@ header[data-testid="stHeader"] {
     background: #e8d2b0;
 }
 .st-key-sidebar_studyroom_brand:has(details[open])::after {
-    border-color: #e9dcc8;
+    border-color: #a88b65;
 }
 .st-key-sidebar_studyroom_brand summary {
     display: block;
