@@ -1,5 +1,6 @@
 from contextlib import contextmanager
 from html import escape
+from pathlib import Path
 
 import streamlit as st
 
@@ -78,6 +79,46 @@ HINT_CSS = """
     max-width: 100%;
 }
 .study-help-heading:has(.study-help-trigger[open]) { width: 100%; }
+
+.st-key-studyroom_hint_behavior { display: none; }
+.study-help-content[data-floating] {
+    position: fixed;
+    inset: auto;
+    padding: 0;
+    margin: 0;
+    overflow: visible;
+    box-shadow: 0 5px 18px #563c2238;
+}
+.study-help-content[data-floating]:not(:popover-open) { display: none; }
+.study-help-content[data-floating]:popover-open { display: block; }
+.study-help-content[data-floating] > span {
+    display: block;
+    box-sizing: border-box;
+    padding: .45rem .65rem;
+    max-height: var(--hint-height, none);
+    overflow-y: auto;
+}
+.study-help-content[data-floating]::before {
+    content: "";
+    position: absolute;
+    left: var(--hint-arrow, 50%);
+    width: 8px;
+    height: 8px;
+    translate: -50%;
+    rotate: 45deg;
+    background: #fff8e9;
+    pointer-events: none;
+}
+.study-help-content[data-side="below"]::before {
+    top: -5px;
+    border-top: 1px solid #cfb799;
+    border-left: 1px solid #cfb799;
+}
+.study-help-content[data-side="above"]::before {
+    bottom: -5px;
+    border-right: 1px solid #cfb799;
+    border-bottom: 1px solid #cfb799;
+}
 </style>
 """
 
@@ -93,7 +134,7 @@ def render_help(label: str, hint: str, *, key: str, heading: bool = False) -> No
         f'<summary aria-label="{label}のヒント" aria-controls="study-help-{key}">'
         '<span aria-hidden="true">?</span></summary>'
         '</details>'
-        f'<div class="study-help-content" id="study-help-{key}">{escape(hint)}</div></div>'
+        f'<div class="study-help-content" id="study-help-{key}"><span>{escape(hint)}</span></div></div>'
     )
 
 
@@ -102,3 +143,12 @@ def field_help(label: str, hint: str, *, key: str):
     with st.container(gap=None):
         render_help(label, hint, key=key)
         yield
+
+
+def mount_help_popovers() -> None:
+    component = st.components.v2.component(
+        "studyroom_hint_popovers",
+        js=Path(__file__).with_name("studyroom_hint_popovers.js").read_text(encoding="utf-8"),
+    )
+    with st.container(key="studyroom_hint_behavior", gap=None):
+        component(key="studyroom_hint_popovers", height=0)

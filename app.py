@@ -20,7 +20,7 @@ import regex
 import streamlit as st
 import streamlit.components.v1 as components
 
-from studyroom_hints import HINT_CSS, field_help, render_help
+from studyroom_hints import HINT_CSS, field_help, mount_help_popovers, render_help
 from studyroom_radio import (
     ACTIVE_CHANNELS,
     active_listeners,
@@ -1465,6 +1465,7 @@ header[data-testid="stHeader"] {
 </style>
 """
 st.markdown(CUSTOM_CSS + HINT_CSS, unsafe_allow_html=True)
+mount_help_popovers()
 
 
 def now_iso() -> str:
