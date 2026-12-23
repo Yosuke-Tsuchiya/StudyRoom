@@ -20,6 +20,7 @@ import regex
 import streamlit as st
 import streamlit.components.v1 as components
 
+from studyroom_hints import HINT_CSS, field_help, render_help
 from studyroom_radio import (
     ACTIVE_CHANNELS,
     active_listeners,
@@ -1463,7 +1464,7 @@ header[data-testid="stHeader"] {
 }
 </style>
 """
-st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
+st.markdown(CUSTOM_CSS + HINT_CSS, unsafe_allow_html=True)
 
 
 def now_iso() -> str:
@@ -3534,13 +3535,18 @@ def render_join_form(course_request):
         with st.container(key="join_fields", width=536):
             name_col, room_col = st.columns(2, gap="small")
             with name_col:
-                nickname = st.text_input(
+                with field_help(
                     "ニックネーム",
-                    value=st.session_state.nickname,
-                    placeholder="例：でこぴん",
-                    help="本名や学籍番号は入力しないでください。全角10文字、または半角20文字以内です。",
-                    width=260,
-                )
+                    "本名や学籍番号は入力しないでください。全角10文字、または半角20文字以内です。",
+                    key="join-nickname",
+                ):
+                    nickname = st.text_input(
+                        "ニックネーム",
+                        value=st.session_state.nickname,
+                        placeholder="例：でこぴん",
+                        label_visibility="collapsed",
+                        width=260,
+                    )
             with room_col:
                 activity = st.selectbox(
                     "入室する部屋",
@@ -3738,44 +3744,69 @@ with st.sidebar:
     elif st.session_state.joined:
         with st.container(key="sidebar_profile_panel"), st.form("studyroom_sidebar_profile"):
             st.subheader("表示情報の変更", anchor=False)
-            nickname = st.text_input(
+            with field_help(
                 "ニックネーム",
-                value=st.session_state.nickname,
-                placeholder="例：でこぴん",
-                help="本名や学籍番号は入力しない運用を想定しています。全角10文字、または半角20文字以内です。",
-                key="sidebar_nickname",
-            )
-            avatar = st.text_input(
+                "本名や学籍番号は入力しない運用を想定しています。全角10文字、または半角20文字以内です。",
+                key="profile-nickname",
+            ):
+                nickname = st.text_input(
+                    "ニックネーム",
+                    value=st.session_state.nickname,
+                    placeholder="例：でこぴん",
+                    label_visibility="collapsed",
+                    key="sidebar_nickname",
+                )
+            with field_help(
                 "アイコンの文字",
-                value="" if st.session_state.avatar == DEFAULT_AVATAR else st.session_state.avatar,
-                placeholder=DEFAULT_AVATAR,
-                help="文字や絵文字を1つ設定できます。空欄の場合は 🧑‍💻 が表示されます。設定した文字は授業ページの教室画像にも反映されます。",
-                key="sidebar_avatar",
-            )
+                "文字や絵文字を1つ設定できます。空欄の場合は 🧑‍💻 が表示されます。設定した文字は授業ページの教室画像にも反映されます。",
+                key="profile-avatar",
+            ):
+                avatar = st.text_input(
+                    "アイコンの文字",
+                    value="" if st.session_state.avatar == DEFAULT_AVATAR else st.session_state.avatar,
+                    placeholder=DEFAULT_AVATAR,
+                    label_visibility="collapsed",
+                    key="sidebar_avatar",
+                )
             current_avatar_color = normalize_avatar_color(st.session_state.avatar_color)
-            avatar_color_label = st.selectbox(
+            with field_help(
                 "アイコンの色",
-                list(AVATAR_COLOR_OPTIONS.keys()),
-                index=list(AVATAR_COLOR_OPTIONS.values()).index(current_avatar_color),
-                help="アイコンの背景色を選びます。設定した色は授業ページの教室画像にも反映されます。",
-                key="sidebar_avatar_color",
-            )
+                "アイコンの背景色を選びます。設定した色は授業ページの教室画像にも反映されます。",
+                key="profile-avatar-color",
+            ):
+                avatar_color_label = st.selectbox(
+                    "アイコンの色",
+                    list(AVATAR_COLOR_OPTIONS.keys()),
+                    index=list(AVATAR_COLOR_OPTIONS.values()).index(current_avatar_color),
+                    label_visibility="collapsed",
+                    key="sidebar_avatar_color",
+                )
             avatar_color = AVATAR_COLOR_OPTIONS[avatar_color_label]
-            mood = st.selectbox(
+            with field_help(
                 "学習状態",
-                MOOD_OPTIONS,
-                index=MOOD_OPTIONS.index(st.session_state.mood)
-                if st.session_state.mood in MOOD_OPTIONS else 0,
-                help="「動画視聴中」や「復習中」など、今の学習の様子を選びます。選んだ状態は、教室の自分の机に表示されます。",
-                key="sidebar_mood",
-            )
-            difficulty = st.selectbox(
+                "「動画視聴中」や「復習中」など、今の学習の様子を選びます。選んだ状態は、教室の自分の机に表示されます。",
+                key="profile-mood",
+            ):
+                mood = st.selectbox(
+                    "学習状態",
+                    MOOD_OPTIONS,
+                    index=MOOD_OPTIONS.index(st.session_state.mood)
+                    if st.session_state.mood in MOOD_OPTIONS else 0,
+                    label_visibility="collapsed",
+                    key="sidebar_mood",
+                )
+            with field_help(
                 "体感難易度",
-                DIFFICULTY_OPTIONS,
-                index=DIFFICULTY_OPTIONS.index(normalize_difficulty(st.session_state.difficulty)),
-                help="具体的な内容は表示せず、参加者カードに体感難易度だけを表示します。",
-                key="sidebar_difficulty",
-            )
+                "具体的な内容は表示せず、参加者カードに体感難易度だけを表示します。",
+                key="profile-difficulty",
+            ):
+                difficulty = st.selectbox(
+                    "体感難易度",
+                    DIFFICULTY_OPTIONS,
+                    index=DIFFICULTY_OPTIONS.index(normalize_difficulty(st.session_state.difficulty)),
+                    label_visibility="collapsed",
+                    key="sidebar_difficulty",
+                )
 
             changes_submitted = st.form_submit_button("変更を反映", width="stretch")
 
@@ -3824,12 +3855,17 @@ with st.sidebar:
             "種類",
             ["使いやすさ", "機能要望", "不具合", "その他"],
         )
-        feedback_body = st.text_area(
+        with field_help(
             "内容",
-            placeholder="気づいたこと、ほしい機能、使いにくい点など",
-            height=110,
-            help=f"{FEEDBACK_MAX_CHARS}文字以内で入力してください。授業内容の質問や緊急の連絡には使用しないでください。",
-        )
+            f"{FEEDBACK_MAX_CHARS}文字以内で入力してください。授業内容の質問や緊急の連絡には使用しないでください。",
+            key="feedback-body",
+        ):
+            feedback_body = st.text_area(
+                "内容",
+                placeholder="気づいたこと、ほしい機能、使いにくい点など",
+                height=110,
+                label_visibility="collapsed",
+            )
         feedback_submitted = st.form_submit_button("送信する", use_container_width=True)
 
     if feedback_submitted:
@@ -4147,15 +4183,14 @@ def render_room_main(mark_url=None):
     with st.container(
         key="classroom_title_row", horizontal=True, horizontal_alignment="distribute", vertical_alignment="center"
     ):
-        st.subheader(
-            "学習中の部屋",
-            anchor=False,
-            width="content",
-            help=(
+        with st.container(width="content"):
+            render_help(
+                "学習中の部屋",
                 "入室中の参加者のニックネーム、コメント、授業回、状態が表示されます。\n\n"
-                "グレーの机は、授業ページを開いている未入室の参加者を表しています。"
-            ),
-        )
+                "グレーの机は、授業ページを開いている未入室の参加者を表しています。",
+                key="classroom-heading",
+                heading=True,
+            )
         if mark_url:
             with st.container(key="radio_restore", width="content"):
                 render_radio_panel_toggle(mark_url)
