@@ -20,7 +20,7 @@ import regex
 import streamlit as st
 import streamlit.components.v1 as components
 
-from studyroom_hints import HINT_CSS, field_help, help_markup, mount_help_popovers, render_help
+from studyroom_hints import HINT_CSS, field_help, mount_help_popovers, render_help
 from studyroom_radio import (
     ACTIVE_CHANNELS,
     active_listeners,
@@ -576,18 +576,6 @@ header[data-testid="stHeader"] {
     font-size: .68rem;
     color: #7a5a3a;
     line-height: 1.2;
-    min-height: 24px;
-    display: flex;
-    align-items: center;
-}
-.sidebar-stat-label .study-help-row {
-    flex-wrap: nowrap;
-    column-gap: 0;
-    font-size: inherit;
-}
-.sidebar-stat-label .study-help-trigger > summary {
-    width: 24px;
-    height: 24px;
 }
 .sidebar-stat-value {
     font-size: 1.05rem;
@@ -772,9 +760,6 @@ header[data-testid="stHeader"] {
     border-bottom: 8px solid #fffaf2;
     z-index: 2;
     filter: drop-shadow(0 -1px 0 rgba(101,63,29,.16));
-}
-.profile-comment-placeholder {
-    visibility: hidden;
 }
 .quick-checkin-card .profile-comment {
     background: #f2f2ef;
@@ -3968,18 +3953,12 @@ def live_area():
         sync_room_radio_badges(radio_playback)
     unique_activities = len({p["activity"] for p in participants})
 
-    learning_label = help_markup(
-        "学習中",
-        "StudyRoomに入室中の学生と、@ROOMの授業ページの閲覧記録を合わせた表示です。"
-        "同じ学生の複数回の閲覧が含まれる場合があります。",
-        key="sidebar-learning-count",
-    )
     with sidebar_status.container():
         st.html(
             f"""
             <div class="sidebar-stats">
               <div class="sidebar-stat">
-                <div class="sidebar-stat-label">{learning_label}</div>
+                <div class="sidebar-stat-label">学習中</div>
                 <div class="sidebar-stat-value">{len(participants)}人</div>
               </div>
               <div class="sidebar-stat">
@@ -4043,10 +4022,7 @@ def live_area():
                 f'title="{safe_text(radio_channel["name"])}を再生中">{safe_text(radio_channel["icon"])}</span>'
                 if radio_channel else ""
             )
-            comment_html = (
-                '<div class="profile-comment profile-comment-placeholder" aria-hidden="true"></div>' if lesson_viewing
-                else f'<div class="profile-comment">{safe_text(p["comment"] or "一緒に学習中")}</div>'
-            )
+            comment_text = safe_text(p["comment"] or "一緒に学習中")
             detail_text = safe_text(p["detail"] or "学習中")
             mood_text = safe_text(LESSON_VIEWING_LABEL if lesson_viewing else p["mood"] or "学習中")
             time_icon = "⏳" if is_indirect_presence else "⏱"
@@ -4083,7 +4059,7 @@ def live_area():
                 '</div>'
                 '</div>'
                 '<div class="desk-surface">'
-                f'{comment_html}'
+                f'<div class="profile-comment">{comment_text}</div>'
                 '<div class="card-meta-row">'
                 '<div class="desk-info-row">'
                 '<span class="desk-info-icon">🗂️</span>'
