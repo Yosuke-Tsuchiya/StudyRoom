@@ -773,6 +773,9 @@ header[data-testid="stHeader"] {
     z-index: 2;
     filter: drop-shadow(0 -1px 0 rgba(101,63,29,.16));
 }
+.profile-comment-placeholder {
+    visibility: hidden;
+}
 .quick-checkin-card .profile-comment {
     background: #f2f2ef;
 }
@@ -4041,7 +4044,7 @@ def live_area():
                 if radio_channel else ""
             )
             comment_html = (
-                "" if lesson_viewing
+                '<div class="profile-comment profile-comment-placeholder" aria-hidden="true"></div>' if lesson_viewing
                 else f'<div class="profile-comment">{safe_text(p["comment"] or "一緒に学習中")}</div>'
             )
             detail_text = safe_text(p["detail"] or "学習中")
