@@ -20,7 +20,7 @@ import regex
 import streamlit as st
 import streamlit.components.v1 as components
 
-from studyroom_hints import HINT_CSS, field_help, mount_help_popovers, render_help
+from studyroom_hints import HINT_CSS, field_help, help_markup, mount_help_popovers, render_help
 from studyroom_radio import (
     ACTIVE_CHANNELS,
     active_listeners,
@@ -98,6 +98,8 @@ UNDERSTANDING_OPTIONS = [
 UNDERSTANDING_LABELS = dict(UNDERSTANDING_OPTIONS)
 QUICK_JOIN_NICKNAME = "匿名学生さん"
 QUICK_JOIN_AVATAR = "📖"
+LESSON_VIEWING_LABEL = "授業ページ閲覧中"
+LESSON_VIEWING_AVATAR = "📖"
 QUICK_JOIN_COMMENT = DEFAULT_COMMENT
 QUICK_JOIN_MOOD = DEFAULT_MOOD
 QUICK_JOIN_DIFFICULTY = "表示なし"
@@ -574,6 +576,18 @@ header[data-testid="stHeader"] {
     font-size: .68rem;
     color: #7a5a3a;
     line-height: 1.2;
+    min-height: 24px;
+    display: flex;
+    align-items: center;
+}
+.sidebar-stat-label .study-help-row {
+    flex-wrap: nowrap;
+    column-gap: 0;
+    font-size: inherit;
+}
+.sidebar-stat-label .study-help-trigger > summary {
+    width: 24px;
+    height: 24px;
 }
 .sidebar-stat-value {
     font-size: 1.05rem;
@@ -706,6 +720,9 @@ header[data-testid="stHeader"] {
 }
 .room-card:not(.quick-checkin-card) .avatar {
     margin-inline-start: 6px;
+}
+.lesson-viewing-avatar {
+    font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
 }
 .radio-channel-badge {
     position: absolute;
@@ -2271,12 +2288,12 @@ def fetch_unchecked_participants_from_worker(base_url: str):
         rows.append({
             "session_id": str(participant.get("session_id") or f"unchecked:{index}"),
             "nickname": QUICK_JOIN_NICKNAME,
-            "avatar": QUICK_JOIN_AVATAR,
+            "avatar": LESSON_VIEWING_AVATAR,
             "avatar_color": "",
             "comment": "授業ページを表示中",
             "activity": activity,
             "detail": detail,
-            "mood": "未チェックイン",
+            "mood": LESSON_VIEWING_LABEL,
             "difficulty": "表示なし",
             "participation_type": "unchecked",
             "joined_at": str(participant.get("joined_at") or now_iso()),
@@ -3054,8 +3071,13 @@ def detail_sort_rank(detail):
 
 
 def participant_sort_key(participant):
-    detail = participant["detail"]
-    return (-detail_sort_rank(detail), participant["joined_at"])
+    # Match comparePresenceParticipants in cloudflare_worker_status.js.
+    participation_type = participant["participation_type"] or "regular"
+    return (
+        0 if participation_type == "regular" else 1,
+        -detail_sort_rank(participant["detail"]),
+        participant["joined_at"] or "",
+    )
 
 
 def is_admin_route() -> bool:
@@ -3933,7 +3955,9 @@ def live_area():
             )
             sync_status_summary(refresh=True)
 
-    participants = list(fetch_participants()) + load_unchecked_participants()
+    registered_participants = list(fetch_participants())
+    participants = registered_participants + load_unchecked_participants()
+    entered_count = sum((p["participation_type"] or "regular") == "regular" for p in registered_participants)
     radio_playback = {}
     if RADIO_CHANNELS:
         with get_conn() as conn:
@@ -3941,25 +3965,30 @@ def live_area():
         sync_room_radio_badges(radio_playback)
     unique_activities = len({p["activity"] for p in participants})
 
+    learning_label = help_markup(
+        "学習中",
+        "StudyRoomに入室中の学生と、@ROOMの授業ページの閲覧記録を合わせた表示です。"
+        "同じ学生の複数回の閲覧が含まれる場合があります。",
+        key="sidebar-learning-count",
+    )
     with sidebar_status.container():
-        st.markdown(
+        st.html(
             f"""
             <div class="sidebar-stats">
               <div class="sidebar-stat">
-                <div class="sidebar-stat-label">学習中</div>
+                <div class="sidebar-stat-label">{learning_label}</div>
                 <div class="sidebar-stat-value">{len(participants)}人</div>
               </div>
               <div class="sidebar-stat">
-                <div class="sidebar-stat-label">部屋</div>
+                <div class="sidebar-stat-label">部屋数</div>
                 <div class="sidebar-stat-value">{unique_activities}</div>
               </div>
               <div class="sidebar-stat">
-                <div class="sidebar-stat-label">あなた</div>
-                <div class="sidebar-stat-value">{"入室中" if st.session_state.joined else "未入室"}</div>
+                <div class="sidebar-stat-label">入室中</div>
+                <div class="sidebar-stat-value">{entered_count}人</div>
               </div>
             </div>
             """,
-            unsafe_allow_html=True,
         )
 
     if not participants:
@@ -4001,7 +4030,9 @@ def live_area():
             avatar_color = normalize_avatar_color(p["avatar_color"])
             participation_type = p["participation_type"] or "regular"
             is_indirect_presence = participation_type in {"quick", "unchecked"}
+            lesson_viewing = participation_type == "unchecked"
             avatar_style = "" if is_indirect_presence else f' style="background:{safe_text(avatar_color)};"'
+            avatar_class = "avatar lesson-viewing-avatar" if lesson_viewing else "avatar"
             you_badge_html = '<span class="you-badge">あなた</span>' if mine else ""
             radio_channel = RADIO_CHANNELS.get(radio_playback.get(p["session_id"]))
             radio_badge = (
@@ -4009,9 +4040,12 @@ def live_area():
                 f'title="{safe_text(radio_channel["name"])}を再生中">{safe_text(radio_channel["icon"])}</span>'
                 if radio_channel else ""
             )
-            comment_text = safe_text(p["comment"] or "一緒に学習中")
+            comment_html = (
+                "" if lesson_viewing
+                else f'<div class="profile-comment">{safe_text(p["comment"] or "一緒に学習中")}</div>'
+            )
             detail_text = safe_text(p["detail"] or "学習中")
-            mood_text = safe_text(p["mood"] or "学習中")
+            mood_text = safe_text(LESSON_VIEWING_LABEL if lesson_viewing else p["mood"] or "学習中")
             time_icon = "⏳" if is_indirect_presence else "⏱"
             time_text = (
                 remaining_checkin_time(p["expires_at"])
@@ -4037,7 +4071,7 @@ def live_area():
                 f'<div class="{card_class}">'
                 '<div class="seat-note">'
                 '<div class="card-top">'
-                f'<div class="avatar"{avatar_style}>{avatar_text}{radio_badge}{you_badge_html}</div>'
+                f'<div class="{avatar_class}"{avatar_style}>{avatar_text}{radio_badge}{you_badge_html}</div>'
                 '<div class="participant-name">'
                 '<div>'
                 f'<strong>{label}</strong>'
@@ -4046,7 +4080,7 @@ def live_area():
                 '</div>'
                 '</div>'
                 '<div class="desk-surface">'
-                f'<div class="profile-comment">{comment_text}</div>'
+                f'{comment_html}'
                 '<div class="card-meta-row">'
                 '<div class="desk-info-row">'
                 '<span class="desk-info-icon">🗂️</span>'
@@ -4057,7 +4091,7 @@ def live_area():
                 '</div>'
                 '</div>'
                 '<div class="desk-info-row">'
-                '<span class="desk-info-icon">💬</span>'
+                '<span class="desk-info-icon" aria-hidden="true">📖</span>'
                 f'<span class="desk-info-text">{mood_text}</span>'
                 '</div>'
                 '<div class="desk-info-row">'
@@ -4188,7 +4222,7 @@ def render_room_main(mark_url=None):
             render_help(
                 "学習中の部屋",
                 "入室中の参加者のニックネーム、コメント、授業回、状態が表示されます。\n\n"
-                "グレーの机は、授業ページを開いている未入室の参加者を表しています。",
+                "📖付きのグレーの机は、@ROOMの授業ページ閲覧中の学生を表しています。",
                 key="classroom-heading",
                 heading=True,
             )

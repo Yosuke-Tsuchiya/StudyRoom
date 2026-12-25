@@ -123,12 +123,12 @@ HINT_CSS = """
 """
 
 
-def render_help(label: str, hint: str, *, key: str, heading: bool = False) -> None:
+def help_markup(label: str, hint: str, *, key: str, heading: bool = False) -> str:
     label = escape(label)
     key = escape(key, quote=True)
     label_html = f"<h3>{label}</h3>" if heading else f"<span>{label}</span>"
     row_class = "study-help-row study-help-heading" if heading else "study-help-row"
-    st.html(
+    return (
         f'<div class="{row_class}">{label_html}'
         '<details class="study-help-trigger">'
         f'<summary aria-label="{label}のヒント" aria-controls="study-help-{key}">'
@@ -136,6 +136,10 @@ def render_help(label: str, hint: str, *, key: str, heading: bool = False) -> No
         '</details>'
         f'<div class="study-help-content" id="study-help-{key}"><span>{escape(hint)}</span></div></div>'
     )
+
+
+def render_help(label: str, hint: str, *, key: str, heading: bool = False) -> None:
+    st.html(help_markup(label, hint, key=key, heading=heading))
 
 
 @contextmanager
