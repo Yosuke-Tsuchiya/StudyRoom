@@ -3,6 +3,7 @@ import hmac
 import html
 import io
 import json
+import logging
 import os
 import sqlite3
 import threading
@@ -20,6 +21,10 @@ import regex
 import streamlit as st
 import streamlit.components.v1 as components
 
+from studyroom_access import (
+    ACCESS_DEVICE_TYPES, ACCESS_SOURCES, VISIT_COMPONENT_JS, access_device, access_source,
+    fetch_access_usage, init_access_log, save_access_visit, valid_visit_id,
+)
 from studyroom_hints import HINT_CSS, field_help, mount_help_popovers, render_help
 from studyroom_radio import (
     ACTIVE_CHANNELS,
@@ -1531,7 +1536,8 @@ def init_db():
                 participation_type TEXT,
                 room_count INTEGER NOT NULL,
                 total_count INTEGER NOT NULL,
-                created_at TEXT NOT NULL
+                created_at TEXT NOT NULL,
+                access_via TEXT
             );
 
             CREATE TABLE IF NOT EXISTS study_segments (
@@ -1559,6 +1565,7 @@ def init_db():
             );
             """
         )
+        init_access_log(conn)
         if RADIO_CHANNELS:
             init_radio(conn)
         columns = {row["name"] for row in conn.execute("PRAGMA table_info(participants)").fetchall()}
@@ -1583,6 +1590,11 @@ def init_db():
             conn.execute("ALTER TABLE presence_events ADD COLUMN difficulty TEXT")
         if "participation_type" not in event_columns:
             conn.execute("ALTER TABLE presence_events ADD COLUMN participation_type TEXT")
+        if "access_via" not in event_columns:
+            if not conn.in_transaction:
+                conn.execute("BEGIN IMMEDIATE")
+            if not any(row["name"] == "access_via" for row in conn.execute("PRAGMA table_info(presence_events)")):
+                conn.execute("ALTER TABLE presence_events ADD COLUMN access_via TEXT")
         for table_name in ("participants", "feedback", "presence_events", "study_segments", "exit_surveys"):
             conn.execute(
                 f"UPDATE {table_name} SET activity = ? WHERE activity = ?",
@@ -1658,6 +1670,7 @@ def log_presence_event(
     mood,
     difficulty,
     participation_type="regular",
+    access_via=None,
 ):
     room_count = conn.execute(
         "SELECT COUNT(*) FROM participants WHERE activity = ?",
@@ -1669,9 +1682,9 @@ def log_presence_event(
         INSERT INTO presence_events
             (
                 event_type, session_id, nickname, activity, detail, comment,
-                mood, difficulty, participation_type, room_count, total_count, created_at
+                mood, difficulty, participation_type, room_count, total_count, created_at, access_via
             )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             event_type,
@@ -1686,6 +1699,7 @@ def log_presence_event(
             room_count,
             total_count,
             now_iso(),
+            access_via,
         ),
     )
 
@@ -1792,6 +1806,7 @@ def upsert_presence(
     participation_type="regular",
     expires_at=None,
     switch_segment=False,
+    access_via=None,
 ):
     with get_conn() as conn:
         if switch_segment:
@@ -1854,6 +1869,7 @@ def upsert_presence(
                 mood,
                 difficulty,
                 participation_type,
+                access_via=access_via,
             )
     if event_type:
         sync_status_summary()
@@ -2410,6 +2426,7 @@ def presence_events_csv(rows) -> str:
             "room_count",
             "total_count",
             "session_id",
+            "access_via",
         ]
     )
     for row in rows:
@@ -2428,6 +2445,7 @@ def presence_events_csv(rows) -> str:
                 row["room_count"],
                 row["total_count"],
                 row["session_id"],
+                csv_safe(row["access_via"]),
             ]
         )
     return output.getvalue()
@@ -3184,7 +3202,7 @@ def render_usage_overview(active_rooms):
             ("時間帯", "hourly", "時間帯別入室回数", "時間帯CSV", "studyroom_hourly_usage.csv"),
             ("学習時間", "study_time", "部屋別の延べ学習時間", "学習時間CSV", "studyroom_study_time_summary.csv"),
         )
-        tabs = st.tabs([s[0] for s in sections] + ["@ROOM閲覧", "Radio再生"])
+        tabs = st.tabs([s[0] for s in sections] + ["@ROOM閲覧", "Radio再生", "アクセス経路"])
         for tab, (_, key, title, csv_label, filename) in zip(tabs, sections):
             headers = ANALYTICS_CSV_HEADERS[key]
             rows = analytics[key]
@@ -3198,10 +3216,24 @@ def render_usage_overview(active_rooms):
                     st.dataframe(frame, width="stretch", hide_index=True)
                 else:
                     st.caption("指定期間に集計できる記録はありません。")
-        with tabs[-2]:
+        with tabs[-3]:
             render_page_view_usage(start_at, period_end)
-        with tabs[-1]:
+        with tabs[-2]:
             render_radio_usage(first_day, last_day)
+        with tabs[-1]:
+            with get_conn() as conn:
+                visits = fetch_access_usage(conn, start_at, period_end)
+            headers = [
+                ("source", "経路"), ("visits", "訪問数"),
+                ("entered", "入室に至った訪問数"), ("entry_rate", "入室率"),
+                *((f"{key}_rate", label + "割合") for key, label in ACCESS_DEVICE_TYPES.items()),
+            ]
+            st.caption("指定期間にStudyRoomを開いた訪問が対象です。同じタブ・経路での再読み込みや再入室は1訪問として集計します。")
+            frame = rows_to_dataframe(visits)[[key for key, _ in headers]].rename(columns=dict(headers))
+            st.dataframe(frame, width="stretch", hide_index=True)
+            csv_rows = [{key: str(row[key]) for key, _ in headers} for row in visits]
+            st.download_button("アクセス経路CSV", "\ufeff" + rows_to_csv(headers, csv_rows),
+                               file_name="studyroom_access.csv", mime="text/csv")
     else:
         st.error("終了日は開始日以降にしてください。")
 
@@ -3278,6 +3310,7 @@ def render_admin_dashboard():
                     {
                         "日時": row["created_at"],
                         "種別": row["event_type"],
+                        "アクセス経路": ACCESS_SOURCES.get(row["access_via"], ""),
                         "ニックネーム": row["nickname"] or "",
                         "部屋": row["activity"] or "",
                         "授業回": row["detail"] or "",
@@ -3359,6 +3392,40 @@ init_db()
 if is_admin_route():
     render_admin_dashboard()
     st.stop()
+
+def record_current_access():
+    visit_id = st.session_state.get("access_visit_id")
+    if not valid_visit_id(visit_id):
+        return
+    try:
+        with get_conn() as conn:
+            save_access_visit(
+                conn, visit_id, st.session_state.access_source,
+                access_device(st.context.headers.get("User-Agent")),
+                st.session_state.access_started_at, st.session_state.get("access_entered_at"),
+            )
+    except sqlite3.Error:
+        logging.getLogger(__name__).warning("Could not record anonymous StudyRoom access", exc_info=True)
+
+
+def receive_access_visit():
+    visit_id = st.session_state["access_visit"].get("visit")
+    if valid_visit_id(visit_id):
+        st.session_state.access_visit_id = visit_id
+        record_current_access()
+
+
+if "access_source" not in st.session_state:
+    st.session_state.access_source = access_source(query_value("source"))
+    st.session_state.access_started_at = now_iso()
+    st.session_state.access_fallback = uuid.uuid4().hex
+
+visit_component = st.components.v2.component("studyroom_access_visit", js=VISIT_COMPONENT_JS)
+visit_component(
+    key="access_visit", height=0,
+    data={"source": st.session_state.access_source, "fallback": st.session_state.access_fallback},
+    on_visit_change=receive_access_visit,
+)
 
 saved_preferences = load_saved_preferences()
 course_lesson_request = get_course_lesson_request()
@@ -3600,7 +3667,11 @@ def render_join_form(course_request):
         mood=st.session_state.mood,
         difficulty=st.session_state.difficulty,
         event_type="入室",
+        access_via=st.session_state.access_source,
     )
+    if "access_entered_at" not in st.session_state:
+        st.session_state.access_entered_at = now_iso()
+        record_current_access()
     st.session_state.update(
         nickname=nickname,
         avatar=avatar,
