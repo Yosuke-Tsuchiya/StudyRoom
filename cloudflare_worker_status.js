@@ -1,3 +1,5 @@
+import classroomQrCodes from "./status_qr_codes.js";
+
 const STATUS_KEY = "status-summary";
 const LEGACY_STATUS_TTL_MS = 3 * 60 * 1000;
 const RADIO_BADGES_KEY = "radio-badges";
@@ -66,7 +68,7 @@ export default {
     if (request.method === "GET") {
       const statusMatch = url.pathname.match(/^\/status\/([a-z0-9-]+)\.svg$/);
       if (statusMatch) {
-        return renderStatusImage(env, statusMatch[1]);
+        return renderStatusImage(env, statusMatch[1], url.searchParams.get("lesson"));
       }
 
       const viewMatch = url.pathname.match(
@@ -116,8 +118,10 @@ async function syncStatusSummary(request, env) {
   return json({ ok: true });
 }
 
-async function renderStatusImage(env, courseCode) {
+async function renderStatusImage(env, courseCode, lesson) {
   const course = COURSES[courseCode] || COURSES["free-room"];
+  const qrCourse = Object.hasOwn(COURSES, courseCode) ? courseCode : "free-room";
+  const qrLesson = LESSON_NUMBERS.includes(lesson) ? lesson : "other";
   const now = Date.now();
   const summary = await getStatusSummary(env);
   const syncedAt = Date.parse(summary.updated_at);
@@ -143,6 +147,7 @@ async function renderStatusImage(env, courseCode) {
     updatedAt,
     now,
     radioChannels,
+    qrCode: classroomQrCodes[`${qrCourse}:${qrLesson}`],
   }));
 }
 
@@ -323,7 +328,7 @@ function countSince(events, minTime) {
   return events.filter((timestamp) => Number(timestamp) >= minTime).length;
 }
 
-function renderStudyRoomStatusSvg({ courseLabel, checkedOnline, recentViews, participants, updatedAt, now, radioChannels }) {
+function renderStudyRoomStatusSvg({ courseLabel, checkedOnline, recentViews, participants, updatedAt, now, radioChannels, qrCode }) {
   const sortedParticipants = [...participants].sort(comparePresenceParticipants);
   const visibleParticipants = sortedParticipants.slice(0, CLASSROOM_ROWS * CLASSROOM_COLUMNS);
   const overflowCount = Math.max(0, sortedParticipants.length - visibleParticipants.length);
@@ -372,14 +377,35 @@ function renderStudyRoomStatusSvg({ courseLabel, checkedOnline, recentViews, par
   <text x="874" y="65" text-anchor="end" font-family="'Yu Gothic', Meiryo, sans-serif" font-size="17" font-weight="700" fill="#f6fff8">StudyRoom入室中 ${checkedOnline}人</text>
   <text x="874" y="89" text-anchor="end" font-family="'Yu Gothic', Meiryo, sans-serif" font-size="15" fill="#d9f0e2">授業ページ閲覧 ${recentViews}回（直近${UNCHECKED_PRESENCE_MINUTES}分）</text>
   ${overflowText}
-  <g class="studyroom-link-label">
-    <rect x="669" y="105" width="205" height="30" rx="8" fill="#f5e7cb"/>
-    <text x="689" y="125" font-family="'Yu Gothic', Meiryo, sans-serif" font-size="17" font-weight="700" fill="#264a3e">StudyRoomを開く</text>
-    <path d="M841 120h12m-4-4 4 4-4 4" fill="none" stroke="#264a3e" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
-  </g>
-  <text x="912" y="172" text-anchor="end" font-family="Arial, sans-serif" font-size="11" fill="#765438">Updated: ${escapeXml(updatedAt)}</text>
+  <text x="874" y="126" text-anchor="end" font-family="Arial, sans-serif" font-size="12" fill="#d9f0e2">Updated: ${escapeXml(updatedAt)}</text>
+  ${renderClassroomQr(qrCode)}
   <rect class="status-frame-border" x="1.5" y="1.5" width="957" height="${CLASSROOM_IMAGE_HEIGHT - 3}" rx="14" fill="none" stroke="#b98048" stroke-width="3"/>
 </svg>`.trim();
+}
+
+function renderClassroomQr([size, encoded]) {
+  const path = [];
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const bit = y * size + x;
+      const digit = Number.parseInt(encoded[bit >> 2], 16);
+      if (digit & (8 >> (bit % 4))) path.push(`M${x + 4} ${y + 4}h1v1h-1z`);
+    }
+  }
+  const viewSize = size + 8;
+  return `
+  <g class="qr-panel" font-family="'Yu Gothic', Meiryo, sans-serif">
+    <rect x="706" y="184" width="228" height="310" rx="13" fill="#fffdf8" stroke="#c9ad86" stroke-width="1.5"/>
+    <text x="820" y="209" fill="#376b59" font-size="16" font-weight="700" text-anchor="middle">
+      <tspan x="820" y="209">QRコードで</tspan><tspan x="820" y="235" font-size="19">StudyRoomへ</tspan>
+    </text>
+    <svg x="724" y="247" width="192" height="192" viewBox="0 0 ${viewSize} ${viewSize}" shape-rendering="crispEdges">
+      <rect width="${viewSize}" height="${viewSize}" fill="#fff"/>
+      <path d="${path.join("")}" fill="#000"/>
+    </svg>
+    <text x="820" y="457" fill="#604932" font-size="17" font-weight="700" text-anchor="middle">ひとりでも、</text>
+    <text x="820" y="479" fill="#604932" font-size="17" font-weight="700" text-anchor="middle">みんなと学習。</text>
+  </g>`;
 }
 
 function comparePresenceParticipants(a, b) {
@@ -410,13 +436,13 @@ function renderClassroomRow(row, participants, radioChannels, now) {
     const participant = participants[row * CLASSROOM_COLUMNS + column];
     const radioBadge = RADIO_BADGES.get(radioChannels?.[participant?.session_id]);
     const marker = participant ? renderPresenceMarker(participant, now, radioBadge) : renderEmptySeat();
-    return `<g class="status-seat" transform="translate(${column * 226} 0)">${marker}</g>`;
+    return `<g class="status-seat" transform="translate(${column * 196} 0)">${marker}</g>`;
   }).join("");
 
   return `
     <g class="status-classroom-row" transform="translate(0 ${row * CLASSROOM_ROW_HEIGHT})">
       <use href="#statusRowBackground"/>
-      <g transform="translate(47 18)" filter="url(#statusSoftShadow)">${seats}</g>
+      <g transform="translate(31 35) scale(.85)" filter="url(#statusSoftShadow)">${seats}</g>
     </g>`;
 }
 
@@ -453,9 +479,9 @@ function renderRegularSeat(participant, now, radioBadge) {
       <text x="83" y="27" font-family="'Yu Gothic', Meiryo, sans-serif" font-size="15" font-weight="700" fill="#5d4630">${detail}</text>
       ${difficultyBadge}
       <text x="16" y="88" font-family="'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif" font-size="12" fill="#fff8ea">📖</text>
-      <text x="36" y="88" font-family="'Yu Gothic', Meiryo, sans-serif" font-size="12" font-weight="700" fill="#fff8ea">${mood}</text>
+      <text x="36" y="88" font-family="'Yu Gothic', Meiryo, sans-serif" font-size="17" font-weight="700" fill="#fff8ea">${mood}</text>
       <text x="16" y="112" font-family="'Apple Color Emoji', 'Segoe UI Emoji', 'Yu Gothic', Meiryo, sans-serif" font-size="12" fill="#fff8ea">🕒</text>
-      <text x="36" y="112" font-family="'Yu Gothic', Meiryo, sans-serif" font-size="11" fill="#fff8ea">${elapsed}</text>`;
+      <text x="36" y="112" font-family="'Yu Gothic', Meiryo, sans-serif" font-size="14.5" fill="#fff8ea">${elapsed}</text>`;
 }
 
 function renderRadioBadge({ icon, label }) {
@@ -494,9 +520,9 @@ function renderUncheckedSeat(participant, now) {
       <text x="83" y="27" font-family="'Yu Gothic', Meiryo, sans-serif" font-size="15" font-weight="700" fill="#48575a">${detail}</text>
       ${quickLabel}
       <text x="16" y="88" font-family="'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif" font-size="12" fill="#f7fbfb">📖</text>
-      <text x="36" y="88" font-family="'Yu Gothic', Meiryo, sans-serif" font-size="12" font-weight="700" fill="#f7fbfb">${stateText}</text>
+      <text x="36" y="88" font-family="'Yu Gothic', Meiryo, sans-serif" font-size="17" font-weight="700" fill="#f7fbfb">${stateText}</text>
       <text x="16" y="112" font-family="'Apple Color Emoji', 'Segoe UI Emoji', 'Yu Gothic', Meiryo, sans-serif" font-size="12" fill="#eef5f5">⏳</text>
-      <text x="36" y="112" font-family="'Yu Gothic', Meiryo, sans-serif" font-size="11" fill="#eef5f5">${remaining}</text>`;
+      <text x="36" y="112" font-family="'Yu Gothic', Meiryo, sans-serif" font-size="14.5" fill="#eef5f5">${remaining}</text>`;
 }
 
 function renderEmptySeat() {
